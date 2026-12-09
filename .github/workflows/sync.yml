@@ -1,0 +1,68 @@
+name: Strava-Sync
+
+on:
+  schedule:
+    - cron: "7 4-22/2 * * *"     # alle 2 Std. von ca. 5 bis 23 Uhr (Berlin)
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["web/**", "sync/**", ".github/workflows/sync.yml"]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Gespeicherte Daten holen (Branch daten)
+        run: |
+          mkdir -p data
+          if git fetch --depth 1 origin daten 2>/dev/null; then
+            git show FETCH_HEAD:data.enc  > data/data.enc  || true
+            git show FETCH_HEAD:state.enc > data/state.enc || true
+          fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -q cryptography
+
+      - name: Strava abrufen
+        env:
+          STRAVA_ZUGANG: ${{ secrets.STRAVA_ZUGANG }}
+          APP_PASSWORT: ${{ secrets.APP_PASSWORT }}
+        run: python sync/strava_sync.py
+
+      - name: Daten speichern (ein Commit, ohne Verlauf)
+        run: |
+          mkdir /tmp/d && cp data/data.enc data/state.enc /tmp/d/
+          cd /tmp/d
+          git init -q -b daten
+          git -c user.name=sync -c user.email=sync@users.noreply.github.com commit -q --allow-empty -m "Daten"
+          git add . && git -c user.name=sync -c user.email=sync@users.noreply.github.com commit -q --amend -m "Daten"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" daten
+
+      - name: Seite zusammenstellen
+        run: |
+          mkdir _site
+          cp -r web/* _site/
+          cp data/data.enc _site/data.enc
+          touch _site/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - uses: actions/deploy-pages@v4
