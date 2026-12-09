@@ -65,4 +65,15 @@ jobs:
         with:
           path: _site
 
-      - uses: actions/deploy-pages@v4
+      - name: Veröffentlichen
+        id: deploy1
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Kurz warten (GitHub braucht manchmal einen Moment)
+        if: steps.deploy1.outcome == 'failure'
+        run: sleep 30
+
+      - name: Veröffentlichen (2. Versuch)
+        if: steps.deploy1.outcome == 'failure'
+        uses: actions/deploy-pages@v4
