@@ -446,9 +446,15 @@ def build_plan(acts, details, athlete, today=None):
         decs = [x for x in decs if x is not None]
         tsb_end = tsb_on.get((wk + timedelta(days=6)).isoformat())
         # Effizienz (Leistung pro Herzschlag) ggü. den 4 Wochen davor
+        def ef_of(a):
+            pw = (details.get(str(a["id"])) or {}).get("pw") or {}
+            if pw.get("ef") and not a.get("hr_man"):
+                return pw["ef"]
+            np_ = pw.get("np") or a.get("np")
+            return np_ / a["hr"] if np_ and a.get("hr") else None   # auch mit nachgetragenem Puls
+
         def ef_avg(a0, a1):
-            v = [((details.get(str(a["id"])) or {}).get("pw") or {}).get("ef") for a in acts
-                 if a["type"] in RIDE_TYPES and a0 <= _d(a["start"]).date() < a1]
+            v = [ef_of(a) for a in acts if a["type"] in RIDE_TYPES and a0 <= _d(a["start"]).date() < a1]
             v = [x for x in v if x]
             return sum(v) / len(v) if v else None
         ef_now, ef_before = ef_avg(wk, wk + timedelta(days=7)), ef_avg(wk - timedelta(days=28), wk)
@@ -470,10 +476,18 @@ def build_plan(acts, details, athlete, today=None):
                 for l in (details.get(str(d["act"])) or {}).get("laps") or []:
                     if l.get("w") and l.get("hr") and l["w"] >= 0.88 * ftp_w and (l.get("t") or 0) >= 300:
                         work_hr.append(l["hr"])
+        hr_src = "Puls in den Schwellen-Blöcken"
+        if not work_hr:   # kein Rundenpuls: Max-Puls der Schwellen-Einheit (auch nachgetragen)
+            byid = {a["id"]: a for a in acts}
+            for d in done:
+                a = byid.get(d["act"]) or {}
+                if d["unit"] == "U1" and a.get("hrmax"):
+                    work_hr.append(a["hrmax"])
+                    hr_src = "Max-Puls der Schwellen-Einheit" + (" (nachgetragen)" if a.get("hr_man") else "")
         hr_ok = None
         if work_hr and hrmax:
             hr_ok = max(work_hr) <= 0.92 * hrmax
-            reasons.append(("✓ " if hr_ok else "✗ ") + f"Puls in den Schwellen-Blöcken max. {round(max(work_hr))} bpm "
+            reasons.append(("✓ " if hr_ok else "✗ ") + f"{hr_src} max. {round(max(work_hr))} bpm "
                            f"({round(max(work_hr) / hrmax * 100)} % HFmax, Grenze 92 %)")
         if kind == "deload":
             streak, kind = 0, "load"

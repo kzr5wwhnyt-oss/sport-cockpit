@@ -32,6 +32,9 @@ jobs:
             git show FETCH_HEAD:data.enc  > data/data.enc  || true
             git show FETCH_HEAD:state.enc > data/state.enc || true
           fi
+          if git fetch --depth 1 origin eingaben 2>/dev/null; then
+            git show FETCH_HEAD:eingaben.enc > data/eingaben.enc || true
+          fi
 
       - uses: actions/setup-python@v5
         with:
@@ -43,6 +46,7 @@ jobs:
         env:
           STRAVA_ZUGANG: ${{ secrets.STRAVA_ZUGANG }}
           APP_PASSWORT: ${{ secrets.APP_PASSWORT }}
+          EINGABE_TOKEN: ${{ secrets.EINGABE_TOKEN }}
         run: python sync/strava_sync.py
 
       - name: Daten speichern (ein Commit, ohne Verlauf)

@@ -30,6 +30,7 @@ except Exception:  # pragma: no cover
 
 ITER = 250_000
 DATA = "data/data.enc"
+EINGABEN = "data/eingaben.enc"          # Eingaben aus der App (Gewicht, nachgetragener Puls)
 STATE = "data/state.enc"
 API = "https://www.strava.com/api/v3"
 LIMIT_15, LIMIT_DAY = 90, 950            # Vorgabe 100 / 1000, mit Sicherheitsabstand
@@ -270,11 +271,27 @@ def main():
     except Budget:
         pass
 
-    # 4) Trainingsplan & Kennzahlen
+    # 4) Eingaben aus der App übernehmen (Gewicht, nachgetragener Puls)
+    ein = load(EINGABEN, pw) if os.path.exists(EINGABEN) and open(EINGABEN).read().strip() not in ("", "{}") else None
+    ein = ein or {}
+    for a in activities:
+        o = (ein.get("hr") or {}).get(str(a["id"]))
+        if o:
+            if o.get("avg"):
+                a["hr"], a["hr_man"] = o["avg"], 1
+            if o.get("max"):
+                a["hrmax"], a["hr_man"] = o["max"], 1
+    if ein.get("weight"):
+        athlete["weight"] = ein["weight"]
+        athlete["weight_man"] = 1
+
+    # 5) Trainingsplan & Kennzahlen
     today = datetime.now(BERLIN).date()
     plan = training.build_plan(activities, details, athlete, today)
 
-    payload = {"athlete": athlete, "activities": activities, "details": details, "plan": plan}
+    payload = {"athlete": athlete, "activities": activities, "details": details, "plan": plan, "eingaben": ein}
+    if os.environ.get("EINGABE_TOKEN"):
+        payload["write"] = {"token": os.environ["EINGABE_TOKEN"].strip(), "repo": os.environ.get("GITHUB_REPOSITORY", "")}
     h = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     changed = h != state.get("hash")
     payload["generated"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
