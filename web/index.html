@@ -134,6 +134,40 @@ table.splits .sb{height:8px;border-radius:4px;background:var(--run)}
 .menu .panel{background:var(--bg);width:100%;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
 .menu .panel button.it{display:block;width:100%;text-align:left;background:#fff;border-radius:14px;padding:14px 16px;margin:8px 0;font-weight:600}
 .leaflet-container{font:inherit}
+.sess h3{margin:0;font-size:22px;letter-spacing:-.01em}
+.sess .meta{font-size:13px;color:var(--muted);margin-top:2px}
+.prof{margin:14px 0 6px}
+.prof svg{width:100%;height:auto;display:block}
+.steps{margin:8px 0 0;padding:0;list-style:none;font-size:14px}
+.steps li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line)}
+.steps li:first-child{border-top:0}
+.steps li b{font-family:var(--num);font-variant-numeric:tabular-nums;white-space:nowrap}
+.steps li i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:7px;vertical-align:0}
+.nutri{background:var(--soft);border-radius:12px;padding:10px 12px;margin-top:12px;font-size:13px}
+.nutri b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:3px}
+.status{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;margin-top:8px}
+.status.ok{background:#e3f3e9;color:var(--up)} .status.no{background:#f8e6e1;color:var(--down)} .status.open{background:var(--soft);color:var(--muted)} .status.rest{background:#e8eefc;color:#2f4fa8}
+.wkrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);width:100%;text-align:left}
+.wkrow:first-of-type{border-top:0}
+.wkrow .dn{width:28px;font-weight:700;color:var(--muted);font-size:13px}
+.wkrow.today .dn{color:var(--deep)}
+.wkrow .tt{flex:1;min-width:0}
+.wkrow .tt b{display:block;font-weight:600;font-size:14px}
+.wkrow .tt span{font-size:12px;color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wkrow .ic{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;flex:none}
+.ic.ok{background:#e3f3e9;color:var(--up)} .ic.no{background:#f8e6e1;color:var(--down)} .ic.miss{background:#f8e6e1;color:var(--down)} .ic.plan{background:var(--soft);color:var(--muted)} .ic.rest{background:#e8eefc;color:#2f4fa8} .ic.now{background:var(--deep);color:#fff}
+.reasons{margin:0;padding:0;list-style:none;font-size:14px}
+.reasons li{padding:5px 0}
+.lvbtn{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.lvbtn button{width:44px;height:44px;border-radius:50%;background:var(--soft);font-size:22px;font-weight:700}
+.ztab{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.ztab td{padding:6px 0;border-top:1px solid var(--line)}
+.ztab td:last-child{text-align:right;font-weight:600}
+.ztab i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+.todaymini{display:flex;align-items:center;gap:12px;width:100%;text-align:left}
+.todaymini .tt{flex:1}
+.todaymini .tt b{display:block;font-size:17px}
+.todaymini .tt span{font-size:13px;color:var(--muted)}
 </style>
 </head>
 <body>
@@ -185,6 +219,7 @@ const ICON = {
   list:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>',
   stats:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
   trophy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 20h8"/></svg>',
+  plan:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="m9 15 2 2 4-4"/></svg>',
   more:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
   back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
 };
@@ -237,12 +272,12 @@ function render(){
   const ath=DATA.athlete||{};
   const h=new Date().getHours();
   const gruss = h<5?'Gute Nacht':h<11?'Guten Morgen':h<14?'Mahlzeit':h<18?'Hallo':'Guten Abend';
-  const titles={home:'Überblick',list:'Aktivitäten',stats:'Statistik',recs:'Rekorde'};
+  const titles={home:'Überblick',plan:'Trainingsplan',list:'Aktivitäten',stats:'Statistik',recs:'Rekorde'};
   const groupsHere=Object.keys(GROUPS).filter(k=>ACTS.some(a=>a.g===k)).sort((a,b)=>ACTS.filter(x=>x.g===b).length-ACTS.filter(x=>x.g===a).length);
-  const chips = S.tab==='recs' || groupsHere.length<2 ? '' : `<div class="chips">${['all',...groupsHere].map(k=>`<button class="chip ${S.filter===k?'on':''}" data-f="${k}">${k==='all'?'Alle':`<i style="background:${GROUPS[k].color}"></i>${GROUPS[k].label}`}</button>`).join('')}</div>`;
+  const chips = S.tab==='recs' || S.tab==='plan' || groupsHere.length<2 ? '' : `<div class="chips">${['all',...groupsHere].map(k=>`<button class="chip ${S.filter===k?'on':''}" data-f="${k}">${k==='all'?'Alle':`<i style="background:${GROUPS[k].color}"></i>${GROUPS[k].label}`}</button>`).join('')}</div>`;
   let body='';
   if(!ACTS.length) body='<div class="empty">Noch keine Aktivitäten gefunden.<br>Sobald etwas auf Strava ist, erscheint es hier.</div>';
-  else body = {home:viewHome,list:viewList,stats:viewStats,recs:viewRecs}[S.tab]();
+  else body = ({home:viewHome,plan:viewPlan,list:viewList,stats:viewStats,recs:viewRecs}[S.tab]||viewHome)();
   $('#app').innerHTML = `
   <header class="top"><div class="wrap">
     <div class="toprow"><div><div class="hello">${gruss}${ath.firstname?', '+esc(ath.firstname):''}</div><h1>${titles[S.tab]}</h1></div>
@@ -252,19 +287,20 @@ function render(){
   <main class="wrap">${body}
     <div class="foot">Stand ${stand()} · Daten von Strava</div>
   </main>
-  <nav class="tabs">${[['home','Überblick',ICON.home],['list','Aktivitäten',ICON.list],['stats','Statistik',ICON.stats],['recs','Rekorde',ICON.trophy]].map(([k,l,i])=>`<button data-tab="${k}" class="${S.tab===k?'on':''}">${i}${l}</button>`).join('')}</nav>`;
+  <nav class="tabs">${[['home','Überblick',ICON.home],['plan','Plan',ICON.plan],['list','Aktivitäten',ICON.list],['stats','Statistik',ICON.stats],['recs','Rekorde',ICON.trophy]].map(([k,l,i])=>`<button data-tab="${k}" class="${S.tab===k?'on':''}">${i}${l}</button>`).join('')}</nav>`;
   afterRender();
 }
 function stand(){ if(!DATA.generated) return '–'; const g=new Date(DATA.generated); const m=Math.round((Date.now()-g)/60000);
   if(m<60) return `vor ${Math.max(1,m)} Min.`; if(m<60*24) return `vor ${Math.round(m/60)} Std.`; return `${g.getDate()}.${g.getMonth()+1}. ${pad(g.getHours())}:${pad(g.getMinutes())}`; }
 
 document.addEventListener('click', e => {
-  const t=e.target.closest('[data-tab],[data-f],[data-a],[data-y],#menuBtn,#moreBtn,#goalBtn,[data-close],#heatBtn');
+  const t=e.target.closest('[data-tab],[data-f],[data-a],[data-y],[data-lv],#menuBtn,#moreBtn,#goalBtn,[data-close],#heatBtn');
   if(!t) return;
   if(t.dataset.tab){ S.tab=t.dataset.tab; LS.set('sc.tab',S.tab); S.shown=60; render(); scrollTo(0,0); }
   else if(t.dataset.f){ S.filter=t.dataset.f; LS.set('sc.filter',S.filter); S.shown=60; render(); }
   else if(t.dataset.a){ openDetail(+t.dataset.a); }
   else if(t.dataset.y){ S.year=+t.dataset.y; render(); }
+  else if(t.dataset.lv){ const o=Math.max(-3,Math.min(3,(+LS.get('sc.lvoff')||0)+(+t.dataset.lv))); LS.set('sc.lvoff',String(o)); const y=scrollY; render(); scrollTo(0,y); }
   else if(t.id==='moreBtn'){ S.shown+=80; const y=scrollY; render(); scrollTo(0,y); }
   else if(t.id==='goalBtn'){ setGoal(); }
   else if(t.id==='menuBtn'){ openMenu(); }
@@ -309,7 +345,7 @@ function viewHome(){
   const ly=A.filter(a=>a.d.getFullYear()===y-1 && a.d<=new Date(y-1,now.getMonth(),now.getDate(),23,59));
   const last=A[0];
   const streak=weekStreak(A);
-  return `
+  return `${todayMini()}
   <section class="card hero">
     <div class="weekhead"><div>
       <h2>Diese Woche</h2>
@@ -406,6 +442,12 @@ function openDetail(id){
   if(a.hr) cells.push([Math.round(a.hr)+' bpm','Ø Puls']);
   if(a.hrmax) cells.push([Math.round(a.hrmax)+' bpm','Max. Puls']);
   if(a.watts) cells.push([Math.round(a.watts)+' W','Ø Leistung']);
+  const pw=det.pw||{}; const npv=pw.np||a.np;
+  if(npv && a.pm) cells.push([Math.round(npv)+' W','Normalisiert (NP)']);
+  if(npv && a.pm && DATA.plan){ const IF=npv/DATA.plan.ftp_plan; cells.push([nf0.format(a.mov/3600*IF*IF*100),'TSS (Belastung)']); }
+  if(pw.dec!=null) cells.push([String(pw.dec).replace('.',',')+' %','Puls-Drift']);
+  if(pw.mmp && pw.mmp['1200']) cells.push([pw.mmp['1200']+' W','Beste 20 min']);
+  if(pw.mmp && pw.mmp['300']) cells.push([pw.mmp['300']+' W','Beste 5 min']);
   if(a.cad) cells.push([Math.round(g==='run'?a.cad*2:a.cad)+(g==='run'?' spm':' rpm'),'Ø Trittfrequenz']);
   if(det.cal) cells.push([nf0.format(det.cal)+' kcal','Kalorien']);
   if(a.vmax && a.dist>0 && g!=='run' && g!=='walk') cells.push([nf1.format(a.vmax*3.6)+' km/h','Max. Geschw.']);
@@ -424,7 +466,7 @@ function openDetail(id){
   }
   let laps='';
   if(det.laps && det.laps.length>1 && det.laps.length<=40){
-    laps=`<section class="card"><h2>Runden</h2><table class="splits">${det.laps.map((l,i)=>`<tr><td class="k">${i+1}</td><td class="p">${l.d?km(l.d)+' km':''}</td><td>${clock(l.t)}${l.spd? ' · '+speedTxt({type:a.type,spd:l.spd}):''}</td><td class="h">${l.hr?Math.round(l.hr)+' bpm':''}</td></tr>`).join('')}</table></section>`;
+    laps=`<section class="card"><h2>Runden</h2><table class="splits">${det.laps.map((l,i)=>`<tr><td class="k">${i+1}</td><td class="p">${l.d?km(l.d)+' km':''}</td><td>${clock(l.t)}${l.w? ' · <b>'+l.w+' W</b>' : (l.spd? ' · '+speedTxt({type:a.type,spd:l.spd}):'')}</td><td class="h">${l.hr?Math.round(l.hr)+' bpm':''}</td></tr>`).join('')}</table></section>`;
   }
   const poly=det.poly||a.poly;
   const sh=$('#sheet');
@@ -569,11 +611,138 @@ function viewRecs(){
   return html;
 }
 
+
+// ---------- Trainingsplan ----------
+const WDL=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
+function zoneColor(w,fp){ const r=w/fp; return r<.56?'#9db4c9':r<.76?'#5fae7e':r<.91?'#e3b53c':r<1.06?'#e8833a':r<1.21?'#d4503a':'#8e3fb8'; }
+function planCtx(){
+  const P=DATA.plan; if(!P||!P.weeks||!P.weeks.length) return null;
+  const cur=P.weeks[P.weeks.length-1];
+  const off=+LS.get('sc.lvoff')||0;
+  const lvl=Math.max(1,Math.min(P.max_level||6,cur.level+off));
+  const deload=cur.kind==='deload' && !off;
+  const sess = deload ? P.levels.deload : P.levels[String(lvl)];
+  const wd=(new Date().getDay()+6)%7;
+  const thisMon=ymd(monday(new Date()));
+  const sameWeek = cur.start===thisMon;
+  return {P,cur,off,lvl,deload,sess,wd,sameWeek,fp:P.ftp_plan};
+}
+function sessMin(se){ return se.steps.reduce((t,x)=>t+x.min,0); }
+function profile(se,fp){
+  const W=340,H=70,T=12, tot=sessMin(se), mx=Math.max(...se.steps.map(x=>x.hi), fp*1.1);
+  let x=0, s=`<svg viewBox="0 -${T} ${W} ${H+14+T}">`;
+  se.steps.forEach(st=>{ const w=st.min/tot*W, h=Math.max(6,(st.hi/mx)*H); s+=`<rect x="${x.toFixed(1)}" y="${(H-h).toFixed(1)}" width="${Math.max(1,w-0.6).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="${zoneColor(st.hi,fp)}"/>`; x+=w; });
+  const yF=H-(fp/mx)*H; s+=`<line x1="0" x2="${W}" y1="${yF}" y2="${yF}" stroke="#15181d" stroke-dasharray="3 4" opacity=".35"/><text x="${W}" y="${yF-3}" font-size="9" text-anchor="end" fill="#6c7078">FTP ${fp} W</text>`;
+  s+=`<text x="0" y="${H+12}" font-size="10" fill="#6c7078">0</text><text x="${W}" y="${H+12}" font-size="10" text-anchor="end" fill="#6c7078">${tot} min</text>`;
+  return s+'</svg>';
+}
+function stepList(se,fp){
+  const out=[]; let i=0; const st=se.steps;
+  while(i<st.length){ const x=st[i];
+    if(x.k==='over'||x.k==='under'){ const set=x.set; let n=0, ov=null, un=null; while(i<st.length&&(st[i].k==='over'||st[i].k==='under')&&st[i].set===set){ if(st[i].k==='over') ov=st[i]; else un=st[i]; n++; i++; }
+      out.push(`<li><span><i style="background:${zoneColor(ov.hi,fp)}"></i>Satz ${set}: ${n} min im Wechsel</span><b>1′ ${ov.hi} / 1′ ${un.hi} W</b></li>`); continue; }
+    const w = x.lo===x.hi ? `${x.hi} W` : `${x.lo}–${x.hi} W`;
+    out.push(`<li><span><i style="background:${zoneColor(x.hi,fp)}"></i>${x.min} min · ${esc(x.t)}</span><b>${w}</b></li>`); i++; }
+  return `<ul class="steps">${out.join('')}</ul>`;
+}
+function dayStatus(e, isToday){
+  if(!e) return ['plan','·'];
+  if(e.rest) return e.extra ? ['ok','+'] : ['rest','R'];
+  if(e.act) return e.hit===true?['ok','✓']:e.hit===false?['no','!']:['ok','✓'];
+  if(e.miss) return ['miss','✗'];
+  return isToday?['now','●']:['plan','○'];
+}
+function recoveryTxt(P){
+  const r=P.recovery; const L=P.load&&P.load.length?P.load[P.load.length-1]:null;
+  let form='';
+  if(L){ const t=L.tsb; form = t>5?'frisch – bereit für harte Einheiten':t>-10?'ausgeglichen':t>-25?'belastet – Training wirkt, auf Schlaf achten':'stark ermüdet – Ruhe einplanen'; }
+  let rdy='';
+  if(r){ const until=new Date(r.ready); const h=Math.round((until-Date.now())/36e5);
+    rdy = h>0 ? `Nach der letzten harten Einheit (Belastung ${r.tss}) noch ca. <b>${h} Std.</b> Erholung – erholt ab ${WDL[(until.getDay()+6)%7]} ${pad(until.getHours())}:00 Uhr.` : `Von der letzten harten Einheit (Belastung ${r.tss}) bist du erholt.`; }
+  return {L,form,rdy};
+}
+function todayMini(){
+  const c=planCtx(); if(!c) return '';
+  const e=c.sameWeek?c.cur.days[c.wd]:null; const se=c.sess[String(c.wd)];
+  const [cls,ic]=dayStatus(e,true);
+  const title = se ? se.title : 'Ruhetag';
+  const sub = se ? `${se.goal} · ${sessMin(se)} min` : (e&&e.rest)||'Regeneration';
+  return `<section class="card"><h2>Heute im Plan <small>Stufe ${c.lvl}${c.deload?' · Entlastung':''}</small></h2>
+    <button class="todaymini" data-tab="plan"><div class="tt"><b>${esc(title)}</b><span>${esc(sub)}</span></div><span class="wkrow" style="width:auto;border:0;padding:0"><span class="ic ${cls}">${ic}</span></span></button></section>`;
+}
+function viewPlan(){
+  const c=planCtx();
+  if(!c) return '<div class="empty">Der Trainingsplan wird beim nächsten Abruf berechnet.</div>';
+  const {P,cur,lvl,deload,sess,wd,sameWeek,fp}=c;
+  const e=sameWeek?cur.days[wd]:null; const se=sess[String(wd)];
+  const rc=recoveryTxt(P);
+  let html='';
+  if((DATA.streams_pending||0)>0) html+=`<div class="hint">Leistungsdaten werden noch nachgeladen (${DATA.streams_pending} Fahrten offen). FTP und Plan werden dadurch noch genauer.</div>`;
+  // Heute
+  if(se){
+    let st='';
+    if(e&&e.act){ st=`<button class="status ${e.hit===false?'no':'ok'}" data-a="${e.act}">${e.hit===false?'Gefahren – Ziel knapp verfehlt':'Erledigt ✓'}${e.txt?' · '+esc(e.txt):''}</button>`; }
+    else st=`<span class="status open">Geplant · ca. ${sessMin(se)} min</span>`;
+    html+=`<section class="card sess"><h2>Heute · ${WDL[wd]} <small>Stufe ${lvl}${deload?' · Entlastungswoche':''}</small></h2>
+      <h3>${esc(se.title)}</h3><div class="meta">${esc(se.focus)} · ${esc(se.mode)}</div>${st}
+      <div class="prof">${profile(se,fp)}</div>${stepList(se,fp)}
+      <div class="nutri"><b>Verpflegung</b>${esc(se.nutri.drink)} · ${esc(se.nutri.carbs)}<br>${esc(se.nutri.timing)}</div></section>`;
+  } else {
+    const ex=e&&e.extra;
+    html+=`<section class="card sess"><h2>Heute · ${WDL[wd]}</h2><h3>Ruhetag</h3><div class="meta">${esc((e&&e.rest)||(wd===6?'Freies Rollen draußen (optional)':'Regeneration'))}</div>
+      <span class="status rest">Erholung</span>
+      <div class="nutri"><b>Ruhephase</b>${rc.rdy||'Locker bewegen, dehnen, viel trinken, gut schlafen.'}${wd===1?'<br>Heute: 15–20 min Mobility (Hüfte, Rücken, Waden).':''}${ex?'<br>Du bist heute trotzdem gefahren – das zählt als Zusatzbelastung.':''}</div></section>`;
+  }
+  // Erholung & Form
+  if(rc.L){
+    const L=P.load.slice(-42); const W=340,H=90; const mx=Math.max(...L.map(x=>Math.max(x.ctl,x.atl)),10), mn=Math.min(0,...L.map(x=>x.tsb));
+    const y=v=>6+(H-12)*(1-(v-mn)/(mx-mn)), x=i=>i/(L.length-1)*W;
+    const line=k=>L.map((p,i)=>`${i?'L':'M'}${x(i).toFixed(1)} ${y(p[k]).toFixed(1)}`).join('');
+    const zero=y(0);
+    let bars=''; L.forEach((p,i)=>{ const yy=y(p.tsb); bars+=`<rect x="${(x(i)-2.5).toFixed(1)}" y="${Math.min(yy,zero).toFixed(1)}" width="5" height="${Math.abs(yy-zero).toFixed(1)}" fill="${p.tsb>=0?'#bfe3cc':'#f3c9bd'}"/>`; });
+    html+=`<section class="card"><h2>Form & Erholung <small>letzte 6 Wochen</small></h2>
+      <div class="kpis" style="margin-top:0"><div class="kpi"><b>${nf0.format(rc.L.ctl)}</b><span>Fitness (CTL)</span></div><div class="kpi"><b>${nf0.format(rc.L.atl)}</b><span>Ermüdung (ATL)</span></div><div class="kpi"><b>${rc.L.tsb>0?'+':''}${nf0.format(rc.L.tsb)}</b><span>Form (TSB)</span></div></div>
+      <div style="margin:10px 0 4px;font-weight:600">${rc.form}</div><div class="muted" style="font-size:13px">${rc.rdy}</div>
+      <div class="chart" style="margin-top:10px"><svg viewBox="0 0 ${W} ${H}">${bars}<line x1="0" x2="${W}" y1="${zero}" y2="${zero}" stroke="#ccc"/><path d="${line('ctl')}" fill="none" stroke="#12372a" stroke-width="2"/><path d="${line('atl')}" fill="none" stroke="#d4503a" stroke-width="1.6" opacity=".8"/></svg></div>
+      <div class="legend"><span><i style="background:#12372a"></i>Fitness</span><span><i style="background:#d4503a"></i>Ermüdung</span><span><i style="background:#bfe3cc"></i>Form</span></div></section>`;
+  }
+  // Woche
+  const rows=cur.days.map((d,i)=>{ const s2=sess[String(i)]; const isT=sameWeek&&i===wd; const [cls,ic]=dayStatus(d,isT);
+    const t=s2?s2.title:'Ruhetag'; const sub=s2?(d.act?(d.txt||'gefahren'):d.miss?'verpasst':s2.goal):(d.extra?'trotzdem gefahren':d.rest||'');
+    return `<button class="wkrow ${isT?'today':''}" ${d.act||d.extra?`data-a="${d.act||d.extra}"`:''}><span class="dn">${WD[i]}</span><span class="tt"><b>${esc(t)}</b><span>${esc(sub)}</span></span><span class="ic ${cls}">${ic}</span></button>`; }).join('');
+  html+=`<section class="card"><h2>Woche ${cur.n} <small>${cur.kind==='deload'?'Entlastung':'Belastung'} · Stufe ${cur.level} · Plan-FTP ${cur.ftp} W</small></h2>${rows}</section>`;
+  // Warum
+  html+=`<section class="card"><h2>Warum diese Woche so aussieht</h2><ul class="reasons">${cur.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
+    <div class="muted" style="font-size:12px;margin-top:8px">Jeden Montag wertet die App die Vorwoche aus: Ziele bei Schwelle und VO2max, Puls-Drift in der Grundlage, Puls in den Schwellen-Blöcken und deine Form. Läuft es gut, steigen Umfang (Stufe) und Watt; ist der Puls hoch, wird gehalten; nach 3 Belastungswochen kommt eine Entlastungswoche.</div></section>`;
+  // Verlauf
+  if(P.weeks.length>1){
+    const ws=P.weeks.slice(-12); const bw=340/ws.length;
+    let s=`<svg viewBox="0 0 340 110">`; ws.forEach((w,i)=>{ const h=w.level/6*80; s+=`<rect x="${(i*bw+bw*.18).toFixed(1)}" y="${90-h}" width="${(bw*.64).toFixed(1)}" height="${h}" rx="4" fill="${w.kind==='deload'?'#d9e7df':(i===ws.length-1?'#12372a':'#7fa392')}"/><text x="${(i*bw+bw/2).toFixed(1)}" y="${86-h}" font-size="9" text-anchor="middle" fill="#6c7078">${w.ftp}</text><text x="${(i*bw+bw/2).toFixed(1)}" y="104" font-size="10" text-anchor="middle" fill="#6c7078">W${w.n}</text>`; });
+    html+=`<section class="card chart"><h2>Steigerung <small>Stufe (Balken) · Plan-FTP (Zahl)</small></h2>${s}</svg><div class="legend"><span><i style="background:#7fa392"></i>Belastung</span><span><i style="background:#d9e7df"></i>Entlastung</span></div></section>`;
+  }
+  // Leistungswerte
+  const F=P.ftp, V=P.vo2;
+  const spark=(h,fmt)=>{ if(!h||h.length<2) return ''; const v=h.map(x=>x.v), mx=Math.max(...v), mn=Math.min(...v); const W=140,H=34; const pts=v.map((y,i)=>`${(i/(v.length-1)*W).toFixed(1)},${(H-3-(mx===mn?.5:(y-mn)/(mx-mn))*(H-6)).toFixed(1)}`).join(' ');
+    return `<svg viewBox="0 0 ${W} ${H}" style="width:140px;height:34px"><polyline points="${pts}" fill="none" stroke="#12372a" stroke-width="2"/></svg>`; };
+  html+=`<section class="card"><h2>Leistungswerte</h2>
+    <div class="rec"><div class="l"><b>FTP (Trainingswert)</b><span>Basis für alle Wattangaben · Plan-Start ${P.weeks[0].ftp} W, steigt wöchentlich, wenn Puls und Leistung passen</span></div><div class="v">${P.ftp_plan} W</div></div>
+    <div class="rec" ${F.act?`data-a="${F.act}"`:''}><div class="l"><b>FTP aus deinen Runden</b><span>${esc(F.src)}${F.date?' · '+dateTxt(new Date(F.date+'T12:00')):''}${F.below?` · ohne Maximaltest nur eine Untergrenze, deshalb gilt mindestens der Planwert ${F.pdf} W`:''}</span></div><div class="v">${F.data||F.value} W</div></div>
+    <div class="rec"><div class="l"><b>Watt pro Kilo</b><span>bei ${String(P.weight).replace('.',',')} kg · Plan-Start: ${F.pdf} W</span></div><div class="v">${String(P.wkg).replace('.',',')}</div></div>
+    ${V?`<div class="rec" ${V.act?`data-a="${V.act}"`:''}><div class="l"><b>VO2max (Schätzung)</b><span>aus bester 5-min-Leistung ${V.p5} W der letzten 60 Tage · ml/kg/min</span>${V.hist&&V.hist.length>1?`<div style="margin-top:6px">${spark(V.hist)}</div><span>Verlauf je Monat</span>`:''}</div><div class="v">${String(V.value).replace('.',',')}</div></div>`:''}
+    ${P.hrmax?`<div class="rec"><div class="l"><b>Höchster Puls</b><span>gemessen in den letzten 12 Monaten</span></div><div class="v">${P.hrmax}</div></div>`:''}
+    <div class="muted" style="font-size:12px;margin-top:6px">VO2max ≈ 10,8 × 5-min-Watt ÷ kg + 7 (ACSM-Formel). Ohne echten 5-min-Maximaltest ist es eine Untergrenze.</div></section>`;
+  html+=`<section class="card"><h2>Leistungszonen <small>aus Plan-FTP ${fp} W</small></h2><table class="ztab">${P.zones.map(z=>`<tr><td><i style="background:${zoneColor((z.lo+(z.hi||z.lo*1.1))/2,fp)}"></i>${z.n}</td><td>${z.hi?`${z.lo}–${z.hi} W`:`> ${z.lo} W`}</td></tr>`).join('')}</table></section>`;
+  if(P.hrzones) html+=`<section class="card"><h2>Pulszonen <small>aus HFmax ${P.hrmax}</small></h2><table class="ztab">${P.hrzones.map(z=>`<tr><td>${z.n}</td><td>${z.lo}–${z.hi} bpm</td></tr>`).join('')}</table></section>`;
+  html+=`<section class="card"><h2>Stufe anpassen</h2><div class="lvbtn"><button data-lv="-1" aria-label="leichter">−</button><div style="text-align:center"><b style="font-size:20px">Stufe ${lvl}</b><div class="muted" style="font-size:12px">${c.off?`manuell ${c.off>0?'+':''}${c.off} · berechnet wäre ${cur.level}`:'automatisch berechnet'}</div></div><button data-lv="1" aria-label="schwerer">+</button></div>
+    <div class="muted" style="font-size:12px;margin-top:8px">Nur nutzen, wenn sich der Plan deutlich zu leicht oder zu schwer anfühlt. ${c.off?'<button data-lv="'+(-c.off)+'" style="text-decoration:underline;font-weight:600">Zurück auf automatisch</button>':''}</div></section>`;
+  return html;
+}
+
 // ---------- Menü ----------
 function openMenu(){
   const d=document.createElement('div'); d.className='menu';
   d.innerHTML=`<div class="panel"><div style="font-weight:700;font-size:17px;margin:2px 4px 6px">Sport Cockpit</div>
-    <div class="muted" style="font-size:13px;margin:0 4px 8px">Daten Stand ${stand()} · wird alle 2 Stunden automatisch aktualisiert (ca. 5–23 Uhr).</div>
+    <div class="muted" style="font-size:13px;margin:0 4px 8px">Daten Stand ${stand()} · wird alle 30 Minuten automatisch aktualisiert (ca. 5–23 Uhr).</div>
     <button class="it" id="mReload">Jetzt neu laden</button>
     <button class="it" id="mGoal">Wochenziel ändern</button>
     <button class="it" id="mOut" style="color:var(--down)">Abmelden (Passwort vergessen)</button>

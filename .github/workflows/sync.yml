@@ -2,7 +2,7 @@ name: Strava-Sync
 
 on:
   schedule:
-    - cron: "7 4-22/2 * * *"     # alle 2 Std. von ca. 5 bis 23 Uhr (Berlin)
+    - cron: "7,37 4-22 * * *"     # alle 30 min von ca. 5 bis 23 Uhr (Berlin); Budget: max. 100/15 min, 1000/Tag
   workflow_dispatch:
   push:
     branches: [main]
