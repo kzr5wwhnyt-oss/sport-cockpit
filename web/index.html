@@ -215,6 +215,23 @@ table.splits .sb{height:8px;border-radius:4px;background:var(--run)}
 .pew.warn{background:#f8e6e1;color:#8a3420}.pew.info{background:#fbf1d9;color:#7a5a12}.pew.ok{background:#e3f3e9;color:#1d5e3c}
 .pecheck{display:flex;gap:10px;align-items:center;margin:14px 2px 0;font-size:14px;font-weight:550}
 .pecheck input{width:20px;height:20px;accent-color:#12372a}
+.pbedit{display:block;margin-top:6px;font-size:13px;font-weight:650;color:var(--deep);text-decoration:underline;text-underline-offset:2px}
+.pbname{width:100%;font:inherit;font-size:20px;font-weight:750;border:0;border-bottom:1px solid var(--line);padding:4px 0 8px;margin-bottom:6px;background:none;color:var(--ink)}
+.pblk{background:#fff;border-radius:14px;margin:8px 0;overflow:hidden}
+.pbh{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;text-align:left}
+.pbh i{width:6px;align-self:stretch;border-radius:3px;flex:none}
+.pbh span{flex:1;min-width:0}.pbh b{display:block}.pbh small{display:block;color:var(--muted);font-size:13px;font-family:var(--num)}
+.pbh svg{opacity:.5;transition:transform .2s}.pblk.open .pbh svg{transform:rotate(180deg)}
+.pbf{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 14px}
+.pbf label span{display:block;font-size:12px;color:var(--muted)}
+.pbf input{width:100%;padding:11px;border-radius:11px;border:1px solid var(--line);font:inherit;font-size:17px;font-family:var(--num);margin-top:3px;background:#fff}
+.pbf em{display:block;font-style:normal;font-size:11px;color:var(--muted);margin-top:2px}
+.pbact{display:flex;gap:6px;padding:12px 14px 14px;flex-wrap:wrap}
+.pbact button{padding:7px 11px;border-radius:10px;background:var(--soft);font-size:13px;font-weight:650}
+.pbact button[disabled]{opacity:.35}.pbact .del{color:var(--down);margin-left:auto}
+.pbadd{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.pbadd button{padding:12px 6px;border-radius:12px;border:1.5px dashed #b9c4bd;font-weight:700;color:var(--deep);font-size:14px}
+.pelsel{border-color:var(--line);background:#fff;color:var(--ink)}.pelsel select{color:var(--ink);background:var(--soft)}
 </style>
 </head>
 <body>
@@ -312,11 +329,11 @@ async function pushEingaben(mut){
   try{ await gh('/actions/workflows/sync.yml/dispatches',{method:'POST',body:JSON.stringify({ref:'main'})}); }catch(e){}
   return remote;
 }
-async function saveEingabe(mut){
+async function saveEingabe(mut, okMsg){
   const ov=EING(); mut(ov); LS.set('sc.eing',JSON.stringify(ov)); LS.set('sc.eing.pending','1');
   applyEingaben();
   try{ const merged=await pushEingaben(mut); LS.set('sc.eing',JSON.stringify(merged)); LS.del('sc.eing.pending');
-       toast('Gespeichert ✓ – der Plan wird in 2–3 Minuten neu berechnet.'); }
+       toast(okMsg||'Gespeichert ✓ – der Plan wird in 2–3 Minuten neu berechnet.'); }
   catch(e){ toast(String(e.message)==='notoken' ? 'Auf diesem Handy gespeichert. (Plan-Auswertung braucht noch den Eingabe-Schlüssel.)' : 'Auf diesem Handy gespeichert – Übertragung klappt beim nächsten Öffnen.'); }
 }
 async function retryPending(){
@@ -888,17 +905,21 @@ function planCtx(){
   const thisMon=ymd(monday(new Date()));
   const sameWeek = cur.start===thisMon;
   const sc=schedFor(thisMon);
-  const sessOf=i=>{ const u=sc.s[String(i)]; return u&&sess[u]?sess[u]:null; };
-  const dayOf=i=>sameWeek?dayEntry(cur.days[i],i,sc.s[String(i)],i<wd):null;
+  const sessOf=i=>{ const u=sc.s[String(i)]; if(u&&typeof u==='object') return customSession(u,P.ftp_plan); return u&&sess[u]?sess[u]:null; };
+  const dayOf=i=>sameWeek?dayEntry(cur.days[i],i,sc.s[String(i)],i<wd,P.ftp_plan):null;
   return {P,cur,off,lvl,deload,sess,wd,sameWeek,fp:P.ftp_plan,sched:sc,sessOf,dayOf};
 }
-function sessMin(se){ return se.steps.reduce((t,x)=>t+x.min,0); }
+function sessMin(se){ return Math.round(se.steps.reduce((t,x)=>t+x.min,0)); }
 function profile(se,fp){
-  const W=340,H=70,T=12, tot=sessMin(se), mx=Math.max(...se.steps.map(x=>x.hi), fp*1.1);
+  const W=340,H=70,T=12, tot=se.steps.reduce((t,x)=>t+x.min,0)||1, mx=Math.max(...se.steps.map(x=>Math.max(x.lo,x.hi)), fp*1.1);
   let x=0, s=`<svg viewBox="0 -${T} ${W} ${H+14+T}">`;
-  se.steps.forEach(st=>{ const w=st.min/tot*W, h=Math.max(6,(st.hi/mx)*H); s+=`<rect x="${x.toFixed(1)}" y="${(H-h).toFixed(1)}" width="${Math.max(1,w-0.6).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="${zoneColor(st.hi,fp)}"/>`; x+=w; });
+  const hh=v=>Math.max(6,(v/mx)*H);
+  se.steps.forEach(st=>{ const w=st.min/tot*W;
+    if(st.ramp){ const x1=x+Math.max(1,w-0.6); s+=`<polygon points="${x.toFixed(1)},${H} ${x.toFixed(1)},${(H-hh(st.lo)).toFixed(1)} ${x1.toFixed(1)},${(H-hh(st.hi)).toFixed(1)} ${x1.toFixed(1)},${H}" fill="${zoneColor(Math.max(st.lo,st.hi),fp)}"/>`; }
+    else { const h=hh(st.hi); s+=`<rect x="${x.toFixed(1)}" y="${(H-h).toFixed(1)}" width="${Math.max(1,w-0.6).toFixed(1)}" height="${h.toFixed(1)}" rx="1.5" fill="${zoneColor(st.hi,fp)}"/>`; }
+    x+=w; });
   const yF=H-(fp/mx)*H; s+=`<line x1="0" x2="${W}" y1="${yF}" y2="${yF}" stroke="#15181d" stroke-dasharray="3 4" opacity=".35"/><text x="${W}" y="${yF-3}" font-size="9" text-anchor="end" fill="#6c7078">FTP ${fp} W</text>`;
-  s+=`<text x="0" y="${H+12}" font-size="10" fill="#6c7078">0</text><text x="${W}" y="${H+12}" font-size="10" text-anchor="end" fill="#6c7078">${tot} min</text>`;
+  s+=`<text x="0" y="${H+12}" font-size="10" fill="#6c7078">0</text><text x="${W}" y="${H+12}" font-size="10" text-anchor="end" fill="#6c7078">${Math.round(tot)} min</text>`;
   return s+'</svg>';
 }
 function stepList(se,fp){
@@ -906,8 +927,10 @@ function stepList(se,fp){
   while(i<st.length){ const x=st[i];
     if(x.k==='over'||x.k==='under'){ const set=x.set; let n=0, ov=null, un=null; while(i<st.length&&(st[i].k==='over'||st[i].k==='under')&&st[i].set===set){ if(st[i].k==='over') ov=st[i]; else un=st[i]; n++; i++; }
       out.push(`<li><span><i style="background:${zoneColor(ov.hi,fp)}"></i>Satz ${set}: ${n} min im Wechsel</span><b>1′ ${ov.hi} / 1′ ${un.hi} W</b></li>`); continue; }
-    const w = x.lo===x.hi ? `${x.hi} W` : `${x.lo}–${x.hi} W`;
-    out.push(`<li><span><i style="background:${zoneColor(x.hi,fp)}"></i>${x.min} min · ${esc(x.t)}</span><b>${w}</b></li>`); i++; }
+    if(x.g!=null){ const g=x.g, on=x; let off=null; while(i<st.length&&st[i].g===g){ if(st[i].k==='off') off=st[i]; i++; }
+      out.push(`<li><span><i style="background:${zoneColor(on.hi,fp)}"></i>${on.n}× ${fmtDur(on.min*60)}${off?` / ${fmtDur(off.min*60)} Erholung`:''}</span><b>${on.hi}${off?` / ${off.hi}`:''} W</b></li>`); continue; }
+    const w = x.ramp ? `${x.lo} → ${x.hi} W` : x.lo===x.hi ? `${x.hi} W` : `${x.lo}–${x.hi} W`;
+    out.push(`<li><span><i style="background:${zoneColor(Math.max(x.lo,x.hi),fp)}"></i>${fmtDur(x.min*60)} · ${esc(x.t)}</span><b>${w}</b></li>`); i++; }
   return `<ul class="steps">${out.join('')}</ul>`;
 }
 function dayStatus(e, isToday){
@@ -1021,12 +1044,14 @@ function unitSessions(P,lvl,deload){
   const L=deload?P.levels.deload:P.levels[String(lvl)], o={}; const d=defSched(); Object.keys(d).forEach(k=>{ if(L[k]) o[d[k]]=L[k]; }); return o;
 }
 // Tageseintrag der Server-Auswertung an die (evtl. gerade lokal geänderte) Planung anpassen
-function dayEntry(d,i,unit,isPast){
+function dayEntry(d,i,unit,isPast,fp){
   if(!d) return null;
-  const same = unit ? d.unit===unit : !!d.rest;
+  const obj = unit&&typeof unit==='object';
+  const same = obj ? (d.unit==='C' && d.name===(unit.name||'Eigenes Workout').slice(0,40)) : unit ? d.unit===unit : !!d.rest;
   if(same) return d;
   const act=d.act||d.extra;
-  if(unit) return act?{act, txt:'gefahren – Auswertung folgt in wenigen Minuten'}:(isPast&&unit!=='U0'?{miss:true}:{});
+  const optional = unit==='U0' || (obj && wKind(unit,fp)==='rec');
+  if(unit) return act?{act, txt:'gefahren – Auswertung folgt in wenigen Minuten'}:(isPast&&!optional?{miss:true}:{});
   return {rest:'Erholung', extra:act};
 }
 let PE=null;
@@ -1036,15 +1061,17 @@ function openPlanEdit(off){
   PE={off:off||0, ws, s:{...sc.s}, custom:sc.custom, def:false};
   renderPE(true);
 }
-function peWarnings(s){
-  const u=i=>s[String(i)]||'R', w=[];
-  const planned=[0,1,2,3,4,5,6].map(u).filter(x=>MAINU.includes(x)), hard=[0,1,2,3,4,5,6].filter(i=>HARD.includes(u(i)));
-  const pairs=[]; for(let i=0;i<6;i++) if(HARD.includes(u(i))&&HARD.includes(u(i+1))) pairs.push(WD[i]+'/'+WD[i+1]);
+function peWarnings(s,fp){
+  const D=[0,1,2,3,4,5,6], k=i=>wKind(s[String(i)],fp), w=[];
+  const isHard=i=>k(i)==='hard', isMain=i=>k(i)==='hard'||k(i)==='main';
+  const planned=D.filter(isMain), hard=D.filter(isHard);
+  const canProg=D.some(i=>{ const v=s[String(i)]; return v==='U1'||v==='U3'||(v&&typeof v==='object'&&wKind(v,fp)==='hard'); });
+  const pairs=[]; for(let i=0;i<6;i++) if(isHard(i)&&isHard(i+1)) pairs.push(WD[i]+'/'+WD[i+1]);
   if(pairs.length) w.push(['warn',`Zwei harte Tage hintereinander (${pairs.join(', ')}). Besser einen Ruhetag oder Grundlage dazwischen.`]);
-  if(![0,1,2,3,4,5,6].some(i=>!MAINU.includes(u(i)))) w.push(['warn','Kein Ruhetag – plane mindestens einen freien Tag ein.']);
+  if(!D.some(i=>!isMain(i))) w.push(['warn','Kein Ruhetag – plane mindestens einen freien Tag ein.']);
   if(hard.length>3) w.push(['warn',`${hard.length} harte Einheiten – hohes Risiko für Übermüdung.`]);
   if(planned.length<2) w.push(['info','Weniger als 2 Einheiten: Die Woche zählt, aber Stufe und Watt bleiben gleich.']);
-  else if(!planned.some(x=>x==='U1'||x==='U3')) w.push(['info','Ohne Schwelle oder VO2max wird nach dieser Woche nicht gesteigert.']);
+  else if(!canProg) w.push(['info','Ohne harte Einheit (Schwelle, VO2max oder eigenes Workout ab ~88 % FTP) wird nach dieser Woche nicht gesteigert.']);
   else { const need=planned.length<=2?planned.length:planned.length-1; w.push(['ok',`Zum Steigern: mindestens ${need} von ${planned.length} Einheiten fahren und Schwelle/VO2max-Ziele schaffen. Eine Einheit darf ausfallen.`]); }
   return w;
 }
@@ -1053,13 +1080,19 @@ function renderPE(first){
   const US=unitSessions(c.P,c.lvl,c.deload && PE.off===0);
   const mon=new Date(PE.ws+'T12:00:00');
   let tot=0, n=0;
-  const rows=[0,1,2,3,4,5,6].map(i=>{ const v=PE.s[String(i)]||'R', se=v!=='R'?US[v]:null; if(se){ tot+=sessMin(se); if(MAINU.includes(v)) n++; }
+  const lib=planCfg().lib||[];
+  const rows=[0,1,2,3,4,5,6].map(i=>{ const v=PE.s[String(i)]||'R', obj=typeof v==='object', se=obj?customSession(v,c.fp):(v!=='R'?US[v]:null); if(se){ tot+=se.steps.reduce((t,x)=>t+x.min,0); const kd=wKind(v,c.fp); if(kd==='main'||kd==='hard') n++; }
+    const opts=Object.keys(UNIT_N).map(k=>`<option value="${k}" ${k===v?'selected':''}>${UNIT_N[k]}</option>`).join('')
+      + (obj?`<option value="__c" selected>✎ ${esc(v.name||'Eigenes Workout')}</option>`:'')
+      + lib.map(l=>`<option value="lib:${l.id}">★ ${esc(l.name)}</option>`).join('')
+      + `<option value="__new">＋ Eigenes Workout bauen …</option>`;
     const dd=addDays(mon,i);
     return `<div class="perow"><div class="pd"><b>${WD[i]}</b><span>${dd.getDate()}.${dd.getMonth()+1}.</span></div>
-      <div class="pm"><select data-pei="${i}">${Object.keys(UNIT_N).map(k=>`<option value="${k}" ${k===v?'selected':''}>${UNIT_N[k]}</option>`).join('')}</select>
-      <span>${se?esc(se.goal)+(se.goal.startsWith(sessMin(se)+' min')?'':' · '+sessMin(se)+' min'):'Erholung'}</span></div>
+      <div class="pm"><select data-pei="${i}">${opts}</select>
+      <span>${se?esc(se.goal)+(se.custom||se.goal.startsWith(sessMin(se)+' min')?'':' · '+sessMin(se)+' min'):'Erholung'}</span>
+      <button class="pbedit" data-pbe="${i}">${obj?'✎ Workout bearbeiten':'✎ Als eigenes Workout anpassen'}</button></div>
       <i class="pdot" style="background:${se?zoneColor(Math.max(...se.steps.map(x=>x.hi)),c.fp):'#d9dde2'}"></i></div>`; }).join('');
-  const warn=peWarnings(PE.s).map(([k,t])=>`<div class="pew ${k}">${esc(t)}</div>`).join('');
+  const warn=peWarnings(PE.s,c.fp).map(([k,t])=>`<div class="pew ${k}">${esc(t)}</div>`).join('');
   const sh=$('#sheet'), wasOpen=sh.classList.contains('open'), st0=sh.scrollTop;
   sh.innerHTML=`<div class="bar"><button class="iconbtn" data-close aria-label="Zurück">${ICON.back}</button><b>Woche planen</b></div>
   <div class="wrap">
@@ -1075,18 +1108,156 @@ function renderPE(first){
     <div style="height:30px"></div></div>`;
   if(!wasOpen){ lastScroll=scrollY; sh.scrollTop=0; sh.classList.add('open'); sh.setAttribute('aria-hidden','false'); history.pushState({d:1},''); }
   else if(!first) sh.scrollTop=st0;
-  sh.querySelectorAll('[data-pei]').forEach(el=>el.onchange=()=>{ if(el.value==='R') delete PE.s[el.dataset.pei]; else PE.s[el.dataset.pei]=el.value; renderPE(); });
+  sh.querySelectorAll('[data-pei]').forEach(el=>el.onchange=()=>{ const i=el.dataset.pei, v=el.value;
+    if(v==='__c') return;
+    if(v==='__new'){ delete PE.s[i]; openBuilder(+i); return; }
+    if(v.startsWith('lib:')){ const l=lib.find(x=>x.id===v.slice(4)); if(l) PE.s[i]={c:1,name:l.name,abs:!!l.abs,blocks:JSON.parse(JSON.stringify(l.blocks))}; }
+    else if(v==='R') delete PE.s[i]; else PE.s[i]=v;
+    renderPE(); });
+  sh.querySelectorAll('[data-pbe]').forEach(el=>el.onclick=()=>{ const i=el.dataset.pbe, v=PE.s[i];
+    if(v && typeof v==='string' && US[v]){ const se=US[v]; PE.s[i]={c:1,name:se.title,abs:false,blocks:blocksFromSession(se,c.fp)}; }
+    openBuilder(+i); });
   const cb=$('#peDef'); if(cb) cb.onchange=()=>{ PE.def=cb.checked; };
 }
-function peSave(reset){
-  const ws=PE.ws, s={...PE.s}, def=PE.def;
+function mutPlan(fn,msg){
   const srv=(DATA.eingaben&&DATA.eingaben.plan)||null;
-  saveEingabe(ov=>{ const base=(ov.plan&&(!srv||(ov.plan.t||'')>=(srv.t||'')))?ov.plan:(srv||{}); const p=JSON.parse(JSON.stringify(base)); p.weeks=p.weeks||{};
+  return saveEingabe(ov=>{ const base=(ov.plan&&(!srv||(ov.plan.t||'')>=(srv.t||'')))?ov.plan:(srv||{}); const p=JSON.parse(JSON.stringify(base));
+    fn(p); p.t=new Date().toISOString(); ov.plan=p; }, msg);
+}
+function peSave(reset){
+  const ws=PE.ws, s=JSON.parse(JSON.stringify(PE.s)), def=PE.def;
+  mutPlan(p=>{ p.weeks=p.weeks||{};
     if(reset){ delete p.weeks[ws]; if(def){ p.defaults=(p.defaults||[]).filter(d=>d.from<ws); if(p.defaults.length) p.defaults.push({from:ws,s:defSched()}); } }
     else { p.weeks[ws]=s; if(def){ p.defaults=(p.defaults||[]).filter(d=>d.from<ws); p.defaults.push({from:ws,s}); } }
-    p.t=new Date().toISOString(); ov.plan=p; }).then(()=>{ if(S.tab==='plan'||S.tab==='home') render(); });
+  }).then(()=>{ if(S.tab==='plan'||S.tab==='home') render(); });
   closeDetail(); render();
 }
+
+// ---------- Eigene Workouts (Blocksystem) ----------
+// Werte in Anteil FTP (wachsen mit der Plan-FTP) oder – bei abs – feste Watt
+function fmtDur(s){ s=Math.round(s); const m=Math.floor(s/60), r=s%60; return r?`${m}:${pad(r)} min`:`${m} min`; }
+function durIn(s){ s=Math.round(s); const m=Math.floor(s/60), r=s%60; return r?`${m}:${pad(r)}`:String(m); }
+function parseDur(v){ v=String(v||'').trim().replace(',','.'); if(!v) return 0; if(v.includes(':')){ const [m,s]=v.split(':'); return Math.max(0,Math.round((parseFloat(m)||0)*60+(parseFloat(s)||0))); } return Math.max(0,Math.round((parseFloat(v)||0)*60)); }
+function cwW(w,x,fp){ return Math.round(w.abs?+x:(+x)*fp); }
+function nutriFor(min){
+  if(min<60) return {drink:'1× 750 ml Wasser + 1 Prise Salz',carbs:'keine nötig',timing:'Normal essen, 1–2 Std. vorher.'};
+  if(min<=100) return {drink:'1× 750 ml: Wasser + Sirup + 1 Prise Salz',carbs:'1–2 Bananen',timing:'1 Banane 30 min vor Start, bei Bedarf eine zweite zur Hälfte.'};
+  return {drink:`${Math.ceil(min/60)}× 750 ml: Wasser + Sirup + je 1 Prise Salz`,carbs:`${Math.round(min/45)} Bananen`,timing:'Jede halbe Stunde ½ Flasche, alle 45 min eine Banane.'};
+}
+function customSession(w,fp){
+  const steps=[]; let g=0;
+  (w.blocks||[]).forEach(b=>{
+    if(b.t==='ramp'){ const a=cwW(w,b.a,fp), z=cwW(w,b.b,fp); steps.push({k:'ramp',ramp:1,min:b.s/60,lo:a,hi:z,t:b.note||(z>=a?'Erwärmung':'Ausfahren')}); }
+    else if(b.t==='steady'){ const p=cwW(w,b.p,fp); steps.push({k:'work',min:b.s/60,lo:p,hi:p,t:b.note||'Block'}); }
+    else if(b.t==='int'){ g++; for(let i=0;i<(b.n||0);i++){ steps.push({k:'on',g,n:b.n,min:b.on/60,lo:cwW(w,b.onp,fp),hi:cwW(w,b.onp,fp),t:b.note||'Belastung'}); if(b.off) steps.push({k:'off',g,n:b.n,min:b.off/60,lo:cwW(w,b.offp,fp),hi:cwW(w,b.offp,fp),t:'Erholung'}); } }
+  });
+  const tot=steps.reduce((t,x)=>t+x.min,0)||1;
+  const avg=Math.round(steps.reduce((t,x)=>t+x.min*(x.lo+x.hi)/2,0)/tot);
+  const tss=Math.round(steps.reduce((t,x)=>t+x.min/60*Math.pow(((x.lo+x.hi)/2)/fp,2)*100,0));
+  return {unit:'C',custom:1,title:w.name||'Eigenes Workout',focus:'Eigenes Workout',mode:w.abs?'Feste Watt':'Watt wachsen mit deiner FTP',
+    goal:`${Math.round(tot)} min · Ø ${avg} W · Belastung ${tss}`,steps,nutri:nutriFor(tot),avg,tss,tot};
+}
+function wKind(v,fp){ // rest | rec | main | hard
+  if(!v||v==='R') return 'rest';
+  if(typeof v==='string') return v==='U0'?'rec':(v==='U1'||v==='U3'||v==='U4')?'hard':'main';
+  const se=customSession(v,fp), mx=Math.max(0,...se.steps.map(x=>Math.max(x.lo,x.hi)));
+  if(mx<0.6*fp && se.tot<=75) return 'rec';
+  return se.steps.some(x=>(x.k==='work'||x.k==='on') && x.min>=0.5 && x.hi>=0.88*fp)?'hard':'main';
+}
+function blocksFromSession(se,fp){
+  const out=[]; let i=0; const st=se.steps, r=v=>Math.round(v/fp*1000)/1000;
+  while(i<st.length){ const x=st[i];
+    if(x.k==='over'||x.k==='under'){ const set=x.set; let n=0, ov=null, un=null; while(i<st.length&&(st[i].k==='over'||st[i].k==='under')&&st[i].set===set){ if(st[i].k==='over'){ov=st[i];n++;} else un=st[i]; i++; }
+      out.push({t:'int',n,on:60,onp:r(ov.hi),off:un?60:0,offp:r(un?un.hi:ov.hi*.8)}); continue; }
+    if(x.k==='warm') out.push({t:'ramp',s:x.min*60,a:r(x.lo),b:r(x.hi)});
+    else if(x.k==='cool') out.push({t:'ramp',s:x.min*60,a:r(x.hi),b:r(x.lo)});
+    else out.push({t:'steady',s:x.min*60,p:r((x.lo+x.hi)/2),note:x.k==='rest'?'Pause':''});
+    i++; }
+  return out;
+}
+let PB=null;
+function openBuilder(i){
+  const v=PE.s[String(i)];
+  const w = (v&&typeof v==='object') ? JSON.parse(JSON.stringify(v)) : {c:1,name:'Eigenes Workout',abs:false,blocks:[{t:'ramp',s:600,a:.5,b:.7},{t:'steady',s:720,p:.9},{t:'ramp',s:600,a:.6,b:.45}]};
+  PB={i, w, open:-1, scroll:0}; renderPB(true);
+}
+function pbTemplates(c){
+  const US=unitSessions(c.P,c.lvl,false), lib=(planCfg().lib||[]);
+  return [['','Vorlage laden …'],['blank','Leer anfangen'],['U1','Schwelle der App (Stufe '+c.lvl+')'],['U3','VO2max der App'],['U2','Grundlage der App'],['U4','Lange Ausfahrt der App'],['U0','Locker rollen'],
+    ...lib.map(l=>['lib:'+l.id,'★ '+l.name])];
+}
+function renderPB(first){
+  const c=planCtx(); if(!c||!PB) return; const fp=c.fp, w=PB.w;
+  const se=customSession(w,fp);
+  const col=b=> zoneColor(b.t==='ramp'?Math.max(cwW(w,b.a,fp),cwW(w,b.b,fp)):b.t==='steady'?cwW(w,b.p,fp):cwW(w,b.onp,fp),fp);
+  const sum=b=> b.t==='ramp'?`${fmtDur(b.s)} · ${cwW(w,b.a,fp)} → ${cwW(w,b.b,fp)} W`
+    : b.t==='steady'?`${fmtDur(b.s)} · ${cwW(w,b.p,fp)} W`
+    : `${b.n}× ${fmtDur(b.on)} ${cwW(w,b.onp,fp)} W${b.off?` / ${fmtDur(b.off)} ${cwW(w,b.offp,fp)} W`:''}`;
+  const name=b=> b.t==='ramp'?(cwW(w,b.b,fp)>=cwW(w,b.a,fp)?'Erwärmung (Rampe)':'Ausfahren (Rampe)'):b.t==='steady'?(b.note||'Block'):'Intervalle';
+  const fld=(i,k,label,val,kind)=>`<label><span>${label}</span><input data-bi="${i}" data-k="${k}" ${kind==='dur'?'inputmode="decimal" placeholder="mm:ss"':kind==='w'?'type="number" inputmode="numeric"':kind==='n'?'type="number" inputmode="numeric" min="1" max="30"':'type="text"'} value="${esc(String(val))}">${kind==='w'?`<em>${Math.round((w.abs?val/fp:val/fp)*100)} % FTP</em>`:''}</label>`;
+  const blocks=w.blocks.map((b,i)=>{ const op=PB.open===i;
+    let f='';
+    if(op){ if(b.t==='ramp') f=fld(i,'s','Dauer',durIn(b.s),'dur')+fld(i,'a','Start-Watt',cwW(w,b.a,fp),'w')+fld(i,'b','End-Watt',cwW(w,b.b,fp),'w');
+      else if(b.t==='steady') f=fld(i,'s','Dauer',durIn(b.s),'dur')+fld(i,'p','Watt',cwW(w,b.p,fp),'w')+fld(i,'note','Notiz (z. B. TF 90)',b.note||'','t');
+      else f=fld(i,'n','Wiederholungen',b.n,'n')+fld(i,'on','Belastung Dauer',durIn(b.on),'dur')+fld(i,'onp','Belastung Watt',cwW(w,b.onp,fp),'w')+fld(i,'off','Erholung Dauer',durIn(b.off),'dur')+fld(i,'offp','Erholung Watt',cwW(w,b.offp,fp),'w');
+      f=`<div class="pbf">${f}</div><div class="pbact"><button data-pbu="${i}" ${i?'':'disabled'}>↑ hoch</button><button data-pbd="${i}" ${i<w.blocks.length-1?'':'disabled'}>↓ runter</button><button data-pbc="${i}">Kopieren</button><button data-pbx="${i}" class="del">Löschen</button></div>`; }
+    return `<div class="pblk ${op?'open':''}"><button class="pbh" data-pbo="${i}"><i style="background:${col(b)}"></i><span><b>${esc(name(b))}</b><small>${sum(b)}</small></span><svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>${f}</div>`; }).join('');
+  const sh=$('#sheet'), st0=sh.scrollTop;
+  sh.innerHTML=`<div class="bar"><button class="iconbtn" data-pbcancel aria-label="Abbrechen">${ICON.back}</button><b>Workout bauen · ${WDL[PB.i]}</b></div>
+  <div class="wrap">
+    <section class="card"><input id="pbName" class="pbname" value="${esc(w.name||'')}" placeholder="Name des Workouts" maxlength="40">
+      <div class="prof">${w.blocks.length?profile(se,fp):'<div class="muted" style="padding:20px 0;text-align:center">Noch keine Blöcke</div>'}</div>
+      <div class="kpis" style="margin-top:6px"><div class="kpi"><b>${Math.round(se.tot)} min</b><span>Dauer</span></div><div class="kpi"><b>${se.avg} W</b><span>Ø Leistung</span></div><div class="kpi"><b>${se.tss}</b><span>Belastung (TSS)</span></div></div>
+      <label class="pecheck" style="margin-top:12px"><input type="checkbox" id="pbGrow" ${w.abs?'':'checked'}> Watt mit der FTP steigern (Plan-FTP jetzt ${fp} W)</label></section>
+    ${blocks}
+    <div class="pbadd"><button data-pba="ramp">＋ Rampe</button><button data-pba="steady">＋ Block</button><button data-pba="int">＋ Intervalle</button></div>
+    <label class="pfsel pelsel"><span>Vorlage</span><select id="pbTpl">${pbTemplates(c).map(([k,l])=>`<option value="${k}">${esc(l)}</option>`).join('')}</select></label>
+    <button class="btn" data-pbok>Fertig – für ${WDL[PB.i]} übernehmen</button>
+    <button class="btn ghost" data-pblib>Als eigene Vorlage merken</button>
+    <div class="muted" style="font-size:12px;margin:12px 2px 0">Tippe einen Block an, um Dauer und Watt zu ändern. Dauer als Minuten (z. B. 12) oder mm:ss (z. B. 0:30). Mit „Watt mit der FTP steigern“ werden die Watt als Anteil deiner FTP gespeichert und steigen automatisch, wenn die App deine FTP anhebt. Ausgewertet wird der härteste Block: Schaffst du ihn, zählt das Workout als erreicht.</div>
+    <div style="height:40px"></div></div>`;
+  sh.scrollTop = first ? 0 : st0;
+  const num=v=>parseFloat(String(v).replace(',','.'));
+  sh.querySelectorAll('[data-bi]').forEach(el=>el.onchange=()=>{ const b=w.blocks[+el.dataset.bi], k=el.dataset.k;
+    if(k==='s'||k==='on'||k==='off'){ const s=parseDur(el.value); if(k!=='off'&&s<5) return toast('Bitte eine Dauer eingeben, z. B. 10 oder 0:30.'); b[k]=Math.min(s,6*3600); }
+    else if(k==='n'){ const n=parseInt(el.value,10); if(!(n>=1&&n<=30)) return toast('Wiederholungen: 1 bis 30.'); b.n=n; }
+    else if(k==='note'){ b.note=el.value.slice(0,40); }
+    else { const W=num(el.value); if(!(W>=30&&W<=2000)) return toast('Bitte Watt zwischen 30 und 2000 eingeben.'); b[k]= w.abs?Math.round(W):Math.round(W/fp*1000)/1000; }
+    renderPB(); });
+  $('#pbName').onchange=()=>{ w.name=$('#pbName').value.trim().slice(0,40)||'Eigenes Workout'; };
+  $('#pbGrow').onchange=()=>{ const grow=$('#pbGrow').checked; if(grow===!w.abs) return;
+    const conv=x=> grow? Math.round(x/fp*1000)/1000 : Math.round(x*fp);
+    w.blocks.forEach(b=>['a','b','p','onp','offp'].forEach(k=>{ if(b[k]!=null) b[k]=conv(b[k]); })); w.abs=!grow; renderPB(); };
+  $('#pbTpl').onchange=()=>{ const v=$('#pbTpl').value; if(!v) return;
+    if(v==='blank'){ w.blocks=[]; }
+    else if(v.startsWith('lib:')){ const l=(planCfg().lib||[]).find(x=>x.id===v.slice(4)); if(l){ const cp=JSON.parse(JSON.stringify(l)); w.name=cp.name; w.abs=cp.abs; w.blocks=cp.blocks; } }
+    else { const US=unitSessions(c.P,c.lvl,false); const s0=US[v]; if(s0){ let bl=blocksFromSession(s0,fp); if(w.abs) bl.forEach(b=>['a','b','p','onp','offp'].forEach(k=>{ if(b[k]!=null) b[k]=Math.round(b[k]*fp); })); w.blocks=bl; w.name=s0.title; } }
+    PB.open=-1; renderPB(); };
+}
+document.addEventListener('click',e=>{
+  if(!PB) return; const t=e.target.closest('[data-pbo],[data-pbu],[data-pbd],[data-pbc],[data-pbx],[data-pba],[data-pbok],[data-pblib],[data-pbcancel]'); if(!t) return;
+  const w=PB.w, fp=planCtx().fp, d=t.dataset, R=v=>w.abs?Math.round(v*fp):v;
+  if(d.pbo!==undefined){ PB.open = PB.open===+d.pbo ? -1 : +d.pbo; renderPB(); }
+  else if(d.pbu!==undefined){ const i=+d.pbu; if(i>0){ [w.blocks[i-1],w.blocks[i]]=[w.blocks[i],w.blocks[i-1]]; PB.open=i-1; renderPB(); } }
+  else if(d.pbd!==undefined){ const i=+d.pbd; if(i<w.blocks.length-1){ [w.blocks[i+1],w.blocks[i]]=[w.blocks[i],w.blocks[i+1]]; PB.open=i+1; renderPB(); } }
+  else if(d.pbc!==undefined){ const i=+d.pbc; w.blocks.splice(i+1,0,JSON.parse(JSON.stringify(w.blocks[i]))); PB.open=i+1; renderPB(); }
+  else if(d.pbx!==undefined){ w.blocks.splice(+d.pbx,1); PB.open=-1; renderPB(); }
+  else if(d.pba){ const n=w.blocks.length, end=n>0;
+    const b = d.pba==='ramp' ? (end?{t:'ramp',s:600,a:R(.6),b:R(.45)}:{t:'ramp',s:600,a:R(.5),b:R(.7)})
+      : d.pba==='steady' ? {t:'steady',s:600,p:R(.75)} : {t:'int',n:4,on:240,onp:R(1.05),off:180,offp:R(.5)};
+    // vor einem abschließenden Ausfahren einfügen
+    const last=w.blocks[n-1], cool=last&&last.t==='ramp'&&cwW(w,last.b,fp)<cwW(w,last.a,fp);
+    const at = (d.pba!=='ramp' && cool) ? n-1 : n;
+    w.blocks.splice(at,0,b); PB.open=at; renderPB(); setTimeout(()=>{ const el=document.querySelectorAll('.pblk')[at]; if(el) el.scrollIntoView({block:'center'}); },30); }
+  else if(d.pbok!==undefined){ const nm=$('#pbName'); if(nm) w.name=nm.value.trim().slice(0,40)||'Eigenes Workout';
+    if(!w.blocks.length) return toast('Bitte mindestens einen Block anlegen.');
+    PE.s[String(PB.i)]=JSON.parse(JSON.stringify(w)); PB=null; renderPE(); }
+  else if(d.pblib!==undefined){ const nm=$('#pbName'); if(nm) w.name=nm.value.trim().slice(0,40)||'Eigenes Workout';
+    if(!w.blocks.length) return toast('Bitte mindestens einen Block anlegen.');
+    const item={id:String(Date.now()),name:w.name,abs:!!w.abs,blocks:JSON.parse(JSON.stringify(w.blocks))};
+    mutPlan(p=>{ p.lib=(p.lib||[]).filter(x=>x.name!==item.name); p.lib.push(item); }, 'Vorlage „'+item.name+'“ gemerkt ✓'); }
+  else if(d.pbcancel!==undefined){ PB=null; renderPE(); }
+});
 
 // ---------- Menü ----------
 function openMenu(){

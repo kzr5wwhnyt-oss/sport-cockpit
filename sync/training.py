@@ -267,8 +267,11 @@ def schedule(wk, cfg):
     cfg = cfg or {}
     key = wk.isoformat()
 
+    def ok(v):
+        return v in ALL_UNITS or (isinstance(v, dict) and isinstance(v.get("blocks"), list) and v["blocks"])
+
     def clean(m):
-        return {int(k): v for k, v in (m or {}).items() if str(k).isdigit() and 0 <= int(k) <= 6 and v in ALL_UNITS}
+        return {int(k): v for k, v in (m or {}).items() if str(k).isdigit() and 0 <= int(k) <= 6 and ok(v)}
     if key in (cfg.get("weeks") or {}):
         return clean(cfg["weeks"][key]), "week"
     defs = sorted([d for d in (cfg.get("defaults") or []) if (d.get("from") or "") <= key], key=lambda d: d["from"])
@@ -352,6 +355,73 @@ def week_sessions(lv, ftp, deload):
 
 def unit_sessions(lv, ftp, deload):
     return {u: session(u, lv, ftp, deload) for u in ALL_UNITS}
+
+
+# ---------------------------------------------------------------- Eigene Workouts (Blocksystem)
+# {"c":1, "name":…, "abs":bool, "blocks":[{"t":"ramp","s":600,"a":.5,"b":.7}, {"t":"steady","s":720,"p":.9},
+#   {"t":"int","n":4,"on":300,"onp":1.05,"off":180,"offp":.5}]}  – Werte in Anteil FTP (abs: in Watt)
+
+
+def _cw(w, x, ftp):
+    return float(x or 0) if w.get("abs") else float(x or 0) * ftp
+
+
+def custom_parts(w, ftp):
+    """-> Liste (Sekunden, Watt) der Belastungsabschnitte (für Bewertung)."""
+    out = []
+    for b in w.get("blocks") or []:
+        t = b.get("t")
+        if t == "ramp":
+            out.append((int(b.get("s") or 0), max(_cw(w, b.get("a"), ftp), _cw(w, b.get("b"), ftp)), "ramp"))
+        elif t == "steady":
+            out.append((int(b.get("s") or 0), _cw(w, b.get("p"), ftp), "steady"))
+        elif t == "int":
+            for _ in range(int(b.get("n") or 0)):
+                out.append((int(b.get("on") or 0), _cw(w, b.get("onp"), ftp), "on"))
+                out.append((int(b.get("off") or 0), _cw(w, b.get("offp"), ftp), "off"))
+    return out
+
+
+def custom_total(w, ftp):
+    return sum(s for s, _, _ in custom_parts(w, ftp))
+
+
+def custom_key(w, ftp):
+    """Härtester Abschnitt, der sich mit der Leistungskurve prüfen lässt: (Sekunden, Watt) oder None."""
+    c = [(s, x) for s, x, k in custom_parts(w, ftp) if k in ("steady", "on") and s >= 30 and x >= 0.88 * ftp]
+    return max(c, key=lambda v: (v[1], v[0])) if c else None
+
+
+def custom_is_recovery(w, ftp):
+    parts = custom_parts(w, ftp)
+    return bool(parts) and max(x for _, x, _ in parts) < 0.6 * ftp and custom_total(w, ftp) <= 75 * 60
+
+
+def evaluate_custom(w, a, det, ftp):
+    pw = (det or {}).get("pw") or {}
+    mins = (a.get("mov") or 0) / 60
+    key = custom_key(w, ftp)
+    if key:
+        dur, watt = key
+        cand = [d for d in MMP_DURS if d <= dur]
+        val = (pw.get("mmp") or {}).get(str(max(cand))) if cand else None
+        if val is None:
+            laps = [l["w"] for l in (det or {}).get("laps") or [] if l.get("w") and (l.get("t") or 0) >= dur * 0.9]
+            val = max(laps) if laps else None
+        if val is None:
+            return None, "keine Leistungsdaten"
+        lab = f"{round(dur / 60)}-min" if dur >= 60 else f"{dur}-s"
+        return val >= round(watt) * 0.98, f"{lab}-Leistung {val} W (Ziel {round(watt)} W, 2 % Toleranz)"
+    tot = custom_total(w, ftp) / 60
+    return mins >= tot * 0.9, f"{round(mins)} min von {round(tot)}"
+
+
+def is_main(u, ftp):
+    return u in MAIN_UNITS or (isinstance(u, dict) and not custom_is_recovery(u, ftp))
+
+
+def is_hard(u, ftp):
+    return u in ("U1", "U3") or (isinstance(u, dict) and custom_key(u, ftp) is not None)
 
 
 # ---------------------------------------------------------------- Bewertung
@@ -446,17 +516,26 @@ def build_plan(acts, details, athlete, today=None, plan_cfg=None):
             entry = {"d": dday.isoformat(), "wd": wd}
             if wd in sched:
                 u = sched[wd]
+                cu = u if isinstance(u, dict) else None
+                if cu:
+                    u = "C"
+                    entry["name"] = str(cu.get("name") or "Eigenes Workout")[:40]
+                    entry["hard"] = is_hard(cu, ftp_w)
+                    entry["main"] = is_main(cu, ftp_w)
                 entry["unit"] = u
                 cand = [a for a in wacts if _d(a["start"]).date() == dday and a["id"] not in used]
-                if not cand and u != "U0":   # an einem Ruhetag nachgeholt?
+                if not cand and u != "U0" and not (cu and not entry.get("main")):   # an einem Ruhetag nachgeholt?
                     cand = [a for a in wacts if _d(a["start"]).weekday() not in sched and a["id"] not in used
                             and abs((_d(a["start"]).date() - dday).days) <= 1]
                 if cand:
                     a = max(cand, key=lambda x: x.get("mov") or 0)
                     used.add(a["id"])
-                    hit, txt = evaluate(u, a, details.get(str(a["id"])), ftp_w, sess[u])
+                    if cu:
+                        hit, txt = evaluate_custom(cu, a, details.get(str(a["id"])), ftp_w)
+                    else:
+                        hit, txt = evaluate(u, a, details.get(str(a["id"])), ftp_w, sess[u])
                     entry.update({"act": a["id"], "hit": hit, "txt": txt, "tss": tss_by.get(a["id"])})
-                elif dday < today and u != "U0":
+                elif dday < today and u != "U0" and not (cu and not entry["main"]):
                     entry["miss"] = True
             else:
                 entry["rest"] = REST.get(wd, "Regeneration") if not custom else "Erholung"
@@ -467,16 +546,16 @@ def build_plan(acts, details, athlete, today=None, plan_cfg=None):
             days.append(entry)
         w = {"start": wk.isoformat(), "level": lv, "kind": kind, "decision": decision, "reasons": reasons,
              "days": days, "n": len(weeks) + 1, "ftp": ftp_w,
-             "sched": {str(k): v for k, v in sched.items()}, "custom": custom}
+             "sched": {str(k): (v if isinstance(v, str) else "C") for k, v in sched.items()}, "custom": custom}
         weeks.append(w)
         if wk == cur_mon:
             break
         # --- Woche auswerten -> nächste Woche
-        done = [d for d in days if d.get("act") and d.get("unit") in MAIN_UNITS]
-        planned = [u for u in sched.values() if u in MAIN_UNITS]
+        done = [d for d in days if d.get("act") and (d.get("unit") in MAIN_UNITS or d.get("main"))]
+        planned = [u for u in sched.values() if is_main(u, ftp_w)]
         need = len(planned) if len(planned) <= 2 else len(planned) - 1   # eine Einheit darf ausfallen
         enough = len(planned) >= 2 and len(done) >= need
-        inter = [d for d in done if d["unit"] in ("U1", "U3") and d.get("hit") is not None]
+        inter = [d for d in done if (d["unit"] in ("U1", "U3") or d.get("hard")) and d.get("hit") is not None]
         inter_ok = all(d["hit"] for d in inter) and len(inter) >= 1
         ga = [d for d in done if d["unit"] == "U2"]
         decs = [((details.get(str(d["act"])) or {}).get("pw") or {}).get("dec") for d in ga]
@@ -500,10 +579,10 @@ def build_plan(acts, details, athlete, today=None, plan_cfg=None):
                    + (" (Woche selbst geplant)." if custom else ".")]
         if len(planned) < 2:
             reasons.append("Weniger als 2 Trainingseinheiten geplant – zum Steigern zu wenig Reiz.")
-        elif not any(u in ("U1", "U3") for u in planned):
+        elif not any(is_hard(u, ftp_w) for u in planned):
             reasons.append("Keine Schwelle oder VO2max geplant – ohne harte Einheit wird nicht gesteigert.")
         for d in inter:
-            reasons.append(("✓ " if d["hit"] else "✗ ") + ("Schwelle: " if d["unit"] == "U1" else "VO2max: ") + d["txt"])
+            reasons.append(("✓ " if d["hit"] else "✗ ") + ("Schwelle: " if d["unit"] == "U1" else "VO2max: " if d["unit"] == "U3" else f"Workout „{d.get('name')}“: ") + d["txt"])
         if decs:
             reasons.append(("✓ " if max(decs) <= 6 else "✗ ") + f"Grundlage: Puls-Drift {str(max(decs)).replace('.', ',')} % (gut ≤ 6 %)")
         if ef_change is not None:
@@ -514,7 +593,7 @@ def build_plan(acts, details, athlete, today=None, plan_cfg=None):
         # Puls in den Schwellen-Blöcken: bleibt er unter 92 % HFmax, darf die Wattzahl steigen
         work_hr = []
         for d in done:
-            if d["unit"] == "U1":
+            if d["unit"] == "U1" or (d["unit"] == "C" and d.get("hard")):
                 for l in (details.get(str(d["act"])) or {}).get("laps") or []:
                     if l.get("w") and l.get("hr") and l["w"] >= 0.88 * ftp_w and (l.get("t") or 0) >= 300:
                         work_hr.append(l["hr"])
@@ -523,7 +602,7 @@ def build_plan(acts, details, athlete, today=None, plan_cfg=None):
             byid = {a["id"]: a for a in acts}
             for d in done:
                 a = byid.get(d["act"]) or {}
-                if d["unit"] == "U1" and a.get("hrmax"):
+                if (d["unit"] == "U1" or (d["unit"] == "C" and d.get("hard"))) and a.get("hrmax"):
                     work_hr.append(a["hrmax"])
                     hr_src = "Max-Puls der Schwellen-Einheit" + (" (nachgetragen)" if a.get("hr_man") else "")
         hr_ok = None
