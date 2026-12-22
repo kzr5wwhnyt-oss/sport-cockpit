@@ -35,7 +35,7 @@ STATE = "data/state.enc"
 API = "https://www.strava.com/api/v3"
 LIMIT_15, LIMIT_DAY = 90, 950            # Vorgabe 100 / 1000, mit Sicherheitsabstand
 DETAIL_V = 2                             # Version der Detail-Daten (2 = mit Rundenwatt)
-STREAM_DAYS = 180                        # Leistungskurven für Fahrten der letzten 180 Tage
+STREAM_DAYS = 3650                       # Leistungskurven für alle Fahrten mit Wattmessung (neueste zuerst)
 RIDE_TYPES = training.RIDE_TYPES
 
 
@@ -247,8 +247,10 @@ def main():
 
     def need_stream(a):
         d = details.get(str(a["id"])) or {}
+        pw_ = d.get("pw")
+        old = pw_ is not None and not pw_.get("nopw") and pw_.get("v", 1) < training.PW_V
         return (a["type"] in RIDE_TYPES and a.get("pm") and (a.get("start") or "") >= cutoff
-                and "pw" not in d and str(a["id"]) in details)
+                and (pw_ is None or old) and str(a["id"]) in details)
 
     try:
         # 3) Neue Aktivitäten zuerst komplett (Details + Leistungskurve), dann ältere nachladen
@@ -266,7 +268,7 @@ def main():
                     s = sv.get(f"/activities/{a['id']}/streams?keys=time,watts,heartrate&key_by_type=true")
                     details[str(a["id"])]["pw"] = training.stream_metrics(s)
                 except urllib.error.HTTPError:
-                    details[str(a["id"])]["pw"] = {"v": 1, "nopw": 1}
+                    details[str(a["id"])]["pw"] = {"v": training.PW_V, "nopw": 1}
                 stats["streams"] += 1
     except Budget:
         pass
@@ -296,8 +298,7 @@ def main():
     changed = h != state.get("hash")
     payload["generated"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     payload["details_pending"] = sum(1 for a in activities if need_detail(a))
-    payload["streams_pending"] = sum(1 for a in activities if a["type"] in RIDE_TYPES and a.get("pm")
-                                     and (a.get("start") or "") >= cutoff and "pw" not in (details.get(str(a["id"])) or {}))
+    payload["streams_pending"] = sum(1 for a in activities if need_stream(a))
     state["hash"] = h
 
     with open(DATA, "w") as f:

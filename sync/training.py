@@ -14,7 +14,8 @@ PDF_WEIGHT = 69.0
 PLAN_START = date(2026, 12, 7)          # Montag der ersten Planwoche
 MAX_LEVEL = 6
 RIDE_TYPES = {"Ride", "VirtualRide", "MountainBikeRide", "GravelRide", "EBikeRide", "EMountainBikeRide", "Velomobile"}
-MMP_DURS = [5, 30, 60, 180, 300, 480, 600, 720, 900, 1200, 1500, 1800, 2700, 3600, 5400]
+MMP_DURS = [5, 15, 30, 60, 120, 180, 300, 480, 600, 720, 900, 1200, 1500, 1800, 2700, 3600, 5400]
+PW_V = 2  # Version der Leistungskurve (2: mit 15 s und 2 min für „Leistungsfähigkeiten“)
 
 # ---------------------------------------------------------------- Streams
 
@@ -25,7 +26,7 @@ def stream_metrics(s):
     w = (s.get("watts") or {}).get("data") or []
     h = (s.get("heartrate") or {}).get("data") or []
     if len(t) < 60 or len(w) != len(t):
-        return {"v": 1, "nopw": 1}
+        return {"v": PW_V, "nopw": 1}
     n = int(t[-1]) + 1
     P = [0.0] * n
     H = [0.0] * n
@@ -56,7 +57,7 @@ def stream_metrics(s):
     for v in P:
         if v > 0:
             hist[min(60, int(v // 10))] += 1
-    out = {"v": 1, "np": np_, "mmp": mmp, "hist": hist, "dur": sum(1 for v in P if v > 0)}
+    out = {"v": PW_V, "np": np_, "mmp": mmp, "hist": hist, "dur": sum(1 for v in P if v > 0)}
     if hasH:
         idx = [i for i in range(n) if P[i] > 0 and H[i] > 40]
         if len(idx) > 1200:
