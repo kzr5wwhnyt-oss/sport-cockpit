@@ -256,7 +256,25 @@ def load_series(acts, details, ftp, lthr, today):
 # ---------------------------------------------------------------- Einheiten
 
 
-DAY_UNIT = {0: "U1", 2: "U2", 4: "U3", 5: "U4"}      # Mo, Mi, Fr, Sa
+DAY_UNIT = {0: "U1", 2: "U2", 4: "U3", 5: "U4"}      # Mo, Mi, Fr, Sa (Vorschlag aus dem PDF)
+MAIN_UNITS = ("U1", "U2", "U3", "U4")                 # zählen für die Wochenauswertung
+ALL_UNITS = ("U0",) + MAIN_UNITS                      # U0 = locker rollen (zählt nicht)
+
+
+def schedule(wk, cfg):
+    """Wochenplan {Wochentag: Einheit}. Eigene Planung aus der App geht vor:
+    1) diese Woche gezielt geändert, 2) eigener Standard ab einem Datum, 3) Vorschlag."""
+    cfg = cfg or {}
+    key = wk.isoformat()
+
+    def clean(m):
+        return {int(k): v for k, v in (m or {}).items() if str(k).isdigit() and 0 <= int(k) <= 6 and v in ALL_UNITS}
+    if key in (cfg.get("weeks") or {}):
+        return clean(cfg["weeks"][key]), "week"
+    defs = sorted([d for d in (cfg.get("defaults") or []) if (d.get("from") or "") <= key], key=lambda d: d["from"])
+    if defs:
+        return clean(defs[-1].get("s")), "default"
+    return dict(DAY_UNIT), None
 REST = {1: "Regeneration & Mobility", 3: "Regeneration", 6: "Freies Rollen draußen (optional)"}
 
 S_LV = {1: (3, 12, 5, .90, .93), 2: (3, 14, 5, .90, .93), 3: (3, 15, 4, .91, .94),
@@ -275,6 +293,13 @@ NUTRI = {
 
 def session(unit, lv, ftp, deload=False):
     W = lambda p: _w(ftp, p)
+    if unit == "U0":
+        mins = 30 if deload else 45
+        return {"unit": "U0", "title": "Locker rollen", "focus": "Aktive Erholung",
+                "mode": "ERG-Modus oder flach draußen, hohe Trittfrequenz",
+                "goal": f"{mins} min bei {W(.45)}–{W(.55)} W", "target": {"min": mins},
+                "steps": [{"k": "base", "min": mins, "lo": W(.45), "hi": W(.55), "t": "Ganz locker, Puls niedrig halten"}],
+                "nutri": {"drink": "1× 750 ml Wasser", "carbs": "nichts nötig", "timing": "Zählt als Erholung, nicht als Training."}}
     if unit == "U1":
         reps, mins, rest, lo, hi = (2, 10, 5, .88, .90) if deload else S_LV[lv]
         steps = [{"k": "warm", "min": 15, "lo": W(.55), "hi": W(.69), "t": "Einfahren, progressiv"}]
@@ -325,6 +350,10 @@ def week_sessions(lv, ftp, deload):
     return {str(d): session(u, lv, ftp, deload) for d, u in DAY_UNIT.items()}
 
 
+def unit_sessions(lv, ftp, deload):
+    return {u: session(u, lv, ftp, deload) for u in ALL_UNITS}
+
+
 # ---------------------------------------------------------------- Bewertung
 
 
@@ -347,6 +376,8 @@ def evaluate(unit, a, det, ftp, sess):
         if v5 is None:
             return None, "keine Leistungsdaten"
         return v5 >= sess["target"]["w"] * 0.98, f"5-min-Leistung {v5} W (Ziel {sess['target']['w']} W, 2 % Toleranz)"
+    if unit == "U0":
+        return None, f"{round(mins)} min locker"
     if unit == "U2":
         ok = mins >= sess["target"]["min"] * 0.9
         dec = pw.get("dec")
@@ -377,7 +408,7 @@ def initial_level(acts, details, ftp, today):
     return lv, round(best)
 
 
-def build_plan(acts, details, athlete, today=None):
+def build_plan(acts, details, athlete, today=None, plan_cfg=None):
     today = today or date.today()
     acts = sorted(acts, key=lambda a: a.get("start") or "")
     weight = float(athlete.get("weight") or 0) or PDF_WEIGHT
@@ -405,41 +436,46 @@ def build_plan(acts, details, athlete, today=None):
         deload = kind == "deload"
         if wk == cur_mon:
             ftp_w = max(ftp_w, ftp)      # neue Messwerte heben die Plan-FTP sofort an
-        sess = week_sessions(lv, ftp_w, deload)
+        sess = unit_sessions(lv, ftp_w, deload)
+        sched, custom = schedule(wk, plan_cfg)
         days = []
         wacts = [a for a in acts if wk <= _d(a["start"]).date() < wk + timedelta(days=7) and a["type"] in RIDE_TYPES]
         used = set()
         for wd in range(7):
             dday = wk + timedelta(days=wd)
             entry = {"d": dday.isoformat(), "wd": wd}
-            if wd in DAY_UNIT:
-                u = DAY_UNIT[wd]
+            if wd in sched:
+                u = sched[wd]
                 entry["unit"] = u
                 cand = [a for a in wacts if _d(a["start"]).date() == dday and a["id"] not in used]
-                if not cand:   # an einem Ruhetag nachgeholt?
-                    cand = [a for a in wacts if _d(a["start"]).weekday() in REST and a["id"] not in used
+                if not cand and u != "U0":   # an einem Ruhetag nachgeholt?
+                    cand = [a for a in wacts if _d(a["start"]).weekday() not in sched and a["id"] not in used
                             and abs((_d(a["start"]).date() - dday).days) <= 1]
                 if cand:
                     a = max(cand, key=lambda x: x.get("mov") or 0)
                     used.add(a["id"])
-                    hit, txt = evaluate(u, a, details.get(str(a["id"])), ftp_w, sess[str(wd)])
+                    hit, txt = evaluate(u, a, details.get(str(a["id"])), ftp_w, sess[u])
                     entry.update({"act": a["id"], "hit": hit, "txt": txt, "tss": tss_by.get(a["id"])})
-                elif dday < today:
+                elif dday < today and u != "U0":
                     entry["miss"] = True
             else:
-                entry["rest"] = REST[wd]
+                entry["rest"] = REST.get(wd, "Regeneration") if not custom else "Erholung"
                 extra = [a for a in wacts if _d(a["start"]).date() == dday and a["id"] not in used]
                 if extra:
                     entry["extra"] = extra[0]["id"]
                     entry["tss"] = tss_by.get(extra[0]["id"])
             days.append(entry)
         w = {"start": wk.isoformat(), "level": lv, "kind": kind, "decision": decision, "reasons": reasons,
-             "days": days, "n": len(weeks) + 1, "ftp": ftp_w}
+             "days": days, "n": len(weeks) + 1, "ftp": ftp_w,
+             "sched": {str(k): v for k, v in sched.items()}, "custom": custom}
         weeks.append(w)
         if wk == cur_mon:
             break
         # --- Woche auswerten -> nächste Woche
-        done = [d for d in days if d.get("act")]
+        done = [d for d in days if d.get("act") and d.get("unit") in MAIN_UNITS]
+        planned = [u for u in sched.values() if u in MAIN_UNITS]
+        need = len(planned) if len(planned) <= 2 else len(planned) - 1   # eine Einheit darf ausfallen
+        enough = len(planned) >= 2 and len(done) >= need
         inter = [d for d in done if d["unit"] in ("U1", "U3") and d.get("hit") is not None]
         inter_ok = all(d["hit"] for d in inter) and len(inter) >= 1
         ga = [d for d in done if d["unit"] == "U2"]
@@ -460,7 +496,12 @@ def build_plan(acts, details, athlete, today=None):
             return sum(v) / len(v) if v else None
         ef_now, ef_before = ef_avg(wk, wk + timedelta(days=7)), ef_avg(wk - timedelta(days=28), wk)
         ef_change = (ef_now / ef_before - 1) * 100 if ef_now and ef_before else None
-        reasons = [f"Woche {w['n']}: {len(done)} von 4 Einheiten gefahren."]
+        reasons = [f"Woche {w['n']}: {len(done)} von {len(planned)} Einheiten gefahren"
+                   + (" (Woche selbst geplant)." if custom else ".")]
+        if len(planned) < 2:
+            reasons.append("Weniger als 2 Trainingseinheiten geplant – zum Steigern zu wenig Reiz.")
+        elif not any(u in ("U1", "U3") for u in planned):
+            reasons.append("Keine Schwelle oder VO2max geplant – ohne harte Einheit wird nicht gesteigert.")
         for d in inter:
             reasons.append(("✓ " if d["hit"] else "✗ ") + ("Schwelle: " if d["unit"] == "U1" else "VO2max: ") + d["txt"])
         if decs:
@@ -499,13 +540,13 @@ def build_plan(acts, details, athlete, today=None):
             if fatigue:
                 kind, decision = "deload", "deload"
                 reasons.append("Ermüdungszeichen (Puls hoch bei gleicher Leistung oder Form sehr negativ) → Entlastungswoche.")
-            elif len(done) >= 3 and inter_ok and (not decs or max(decs) <= 6) and hr_ok is False:
+            elif enough and inter_ok and (not decs or max(decs) <= 6) and hr_ok is False:
                 decision = "hold"
                 reasons.append(f"Ziele erreicht, aber der Puls war hoch → Stufe {lv} und Watt werden gehalten, bis es leichter fällt.")
                 if streak >= 3:
                     kind, decision = "deload", "deload"
                     reasons.append("Nach 3 Belastungswochen folgt eine Entlastungswoche.")
-            elif len(done) >= 3 and inter_ok and (not decs or max(decs) <= 6):
+            elif enough and inter_ok and (not decs or max(decs) <= 6):
                 if hr_ok is not False:
                     step = 0.015 if hr_ok else 0.01
                     neu = int(round(ftp_w * (1 + step)))
@@ -550,6 +591,8 @@ def build_plan(acts, details, athlete, today=None):
     fp = cur["ftp"] if cur else ftp
     levels = {str(l): week_sessions(l, fp, False) for l in range(1, MAX_LEVEL + 1)}
     levels["deload"] = week_sessions(cur["level"] if cur else 1, fp, True)
+    units = {str(l): unit_sessions(l, fp, False) for l in range(1, MAX_LEVEL + 1)}
+    units["deload"] = unit_sessions(cur["level"] if cur else 1, fp, True)
     zones, prev = [], -1
     for n, lo, hi in zones_p:
         zones.append({"n": n, "lo": prev + 1, "hi": round(fp * hi) if hi else None})
@@ -557,6 +600,7 @@ def build_plan(acts, details, athlete, today=None):
     return {
         "ftp": ftpi, "ftp_plan": fp, "weight": weight, "wkg": round(fp / weight, 2), "vo2": vo2,
         "hrmax": hrmax, "zones": zones, "hrzones": hrz,
-        "load": ser[-84:], "recovery": rec, "weeks": weeks, "levels": levels,
+        "load": ser[-84:], "recovery": rec, "weeks": weeks, "levels": levels, "units": units,
+        "default_sched": {str(k): v for k, v in DAY_UNIT.items()},
         "plan_start": PLAN_START.isoformat(), "max_level": MAX_LEVEL,
     }
