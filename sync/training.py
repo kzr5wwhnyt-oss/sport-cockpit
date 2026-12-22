@@ -12,6 +12,7 @@ from datetime import date, datetime, timedelta
 PDF_FTP = 290
 PDF_WEIGHT = 69.0
 PLAN_START = date(2026, 12, 7)          # Montag der ersten Planwoche
+FTP_SET = [(date(2026, 12, 21), 296)]   # FTP vom Nutzer festgelegt (gilt ab dieser Woche, danach weiter Steigerung)
 MAX_LEVEL = 6
 RIDE_TYPES = {"Ride", "VirtualRide", "MountainBikeRide", "GravelRide", "EBikeRide", "EMountainBikeRide", "Velomobile"}
 MMP_DURS = [5, 15, 30, 60, 120, 180, 300, 480, 600, 720, 900, 1200, 1500, 1800, 2700, 3600, 5400]
@@ -504,6 +505,10 @@ def build_plan(acts, details, athlete, today=None, plan_cfg=None):
     cur_mon = _monday(today)
     while wk <= cur_mon:
         deload = kind == "deload"
+        for d0, v in FTP_SET:
+            if wk <= d0 < wk + timedelta(days=7):
+                ftp_w = v
+                reasons = reasons + [f"FTP von dir auf {v} W festgelegt – alle Watt-Vorgaben ab dieser Woche darauf."]
         if wk == cur_mon:
             ftp_w = max(ftp_w, ftp)      # neue Messwerte heben die Plan-FTP sofort an
         sess = unit_sessions(lv, ftp_w, deload)
