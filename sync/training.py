@@ -582,6 +582,13 @@ def build_plan(acts, details, athlete, today=None, plan_cfg=None):
         ef_change = (ef_now / ef_before - 1) * 100 if ef_now and ef_before else None
         reasons = [f"Woche {w['n']}: {len(done)} von {len(planned)} Einheiten gefahren"
                    + (" (Woche selbst geplant)." if custom else ".")]
+        xt = [a for a in acts if wk <= _d(a["start"]).date() < wk + timedelta(days=7) and a["type"] not in RIDE_TYPES
+              and (a.get("mov") or 0) >= 600]
+        if xt:
+            runs = sum(1 for a in xt if a["type"] in ("Run", "TrailRun", "VirtualRun"))
+            gyms = len(xt) - runs
+            parts = ([f"{gyms}× Gym/Kraft u. a."] if gyms else []) + ([f"{runs}× Laufen"] if runs else [])
+            reasons.append("Dazu " + " und ".join(parts) + f" (Belastung {sum(tss_by.get(a['id'], 0) for a in xt)}) – fließt in Form und Erholung ein.")
         if len(planned) < 2:
             reasons.append("Weniger als 2 Trainingseinheiten geplant – zum Steigern zu wenig Reiz.")
         elif not any(is_hard(u, ftp_w) for u in planned):
