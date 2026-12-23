@@ -257,6 +257,10 @@ table.splits .sb{height:8px;border-radius:4px;background:var(--run)}
 .pbar i{position:absolute;top:-3px;width:2px;height:14px;background:rgba(255,255,255,.55);transform:translateX(-1px)}.pbar i.m{background:#fff;width:3px}
 .pbar b{position:absolute;top:-5px;width:18px;height:18px;border-radius:50%;background:#c8f169;border:3px solid #12372a;transform:translateX(-9px);box-shadow:0 0 0 1px #c8f169}
 .pl{display:flex;justify-content:space-between;font-size:11px;color:rgba(255,255,255,.55)}
+#syncbar{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 8px);transform:translate(-50%,-140%);transition:transform .3s;z-index:90;background:var(--deep);color:#fff;font-size:13px;font-weight:650;padding:8px 14px;border-radius:999px;display:flex;align-items:center;gap:8px;box-shadow:0 6px 20px rgba(0,0,0,.18);white-space:nowrap}
+#syncbar.on{transform:translate(-50%,0)}#syncbar.ok{background:#1d7a4c}
+#syncbar i{width:13px;height:13px;border:2px solid rgba(255,255,255,.35);border-top-color:#c8f169;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -1433,7 +1437,7 @@ function readinessCard(c){
 function openMenu(){
   const d=document.createElement('div'); d.className='menu';
   d.innerHTML=`<div class="panel"><div style="font-weight:700;font-size:17px;margin:2px 4px 6px">Sport Cockpit</div>
-    <div class="muted" style="font-size:13px;margin:0 4px 8px">Daten Stand ${stand()} · wird alle 30 Minuten automatisch aktualisiert (ca. 5–23 Uhr).</div>
+    <div class="muted" style="font-size:13px;margin:0 4px 8px">Daten Stand ${stand()} · wird beim Öffnen der App frisch von Strava geholt (dauert ca. 1 Min.), sonst etwa stündlich. Zum Aktualisieren auch oben nach unten ziehen.</div>
     <button class="it" id="mReload">Jetzt neu laden</button>
     <button class="it" id="mGoal">Wochenziel ändern</button>
     <button class="it" id="mPlan">Woche selbst planen</button>
@@ -1445,7 +1449,7 @@ function openMenu(){
   d.onclick=e=>{ if(e.target===d) close(); };
   $('#mClose').onclick=close;
   $('#mGoal').onclick=()=>{ close(); if(S.tab!=='home'){S.tab='home';render();} setGoal(); };
-  $('#mReload').onclick=()=>{ close(); boot(true); };
+  $('#mReload').onclick=()=>{ close(); boot(true).then(()=>requestSync(true)); };
   $('#mWeight').onclick=()=>{ close(); setWeight(); };
   $('#mPlan').onclick=()=>{ close(); openPlanEdit(0); };
   $('#mOut').onclick=()=>{ close(); LS.del('sc.pw'); DATA=null; loginView(); };
@@ -1455,16 +1459,61 @@ function afterRender(){
   const q=$('#q'); if(q){ q.oninput=()=>{ S.q=q.value; S.shown=60; const pos=q.selectionStart; render(); const n=$('#q'); n.focus(); try{n.setSelectionRange(pos,pos)}catch(e){} }; }
 }
 
+// ---------- Frische Daten beim Öffnen: Abruf bei Strava anstoßen und auf das Ergebnis warten ----------
+const SYNC={busy:false};
+function syncBar(txt,ok){ let b=$('#syncbar'); if(!txt){ if(b){ b.classList.remove('on'); setTimeout(()=>{ const x=$('#syncbar'); if(x&&!x.classList.contains('on')) x.remove(); },400);} return; }
+  if(!b){ b=document.createElement('div'); b.id='syncbar'; document.body.appendChild(b); }
+  b.className='on'+(ok?' ok':''); b.innerHTML=(ok?'':'<i></i>')+esc(txt); }
+async function ghRaw(path){ const w=DATA.write; const r=await fetch('https://api.github.com/repos/'+w.repo+path,{headers:{'Authorization':'Bearer '+w.token,'Accept':'application/vnd.github.raw'},cache:'no-store'}); if(!r.ok) throw new Error('gh'+r.status); return r.text(); }
+async function headSha(){ const r=await gh('/commits/daten'); if(r.status===404) return null; return (await r.json()).sha; }
+async function requestSync(manual){
+  if(!DATA||!DATA.write||!DATA.write.token||SYNC.busy) return;
+  const age=Date.now()-new Date(DATA.generated||0), last=+LS.get('sc.lastsync')||0;
+  if(!manual && (age<5*60e3 || Date.now()-last<3*60e3)) return;
+  SYNC.busy=true; const pw=LS.get('sc.pw');
+  try{
+    syncBar('Hole neue Daten von Strava …');
+    const sha0=await headSha();
+    // läuft schon ein Abruf (Zeitplan oder Eingabe)? Dann nur darauf warten
+    const runs=await (await gh('/actions/runs?per_page=5')).json();
+    const active=(runs.workflow_runs||[]).some(r=>r.status!=='completed' && Date.now()-new Date(r.created_at)<15*60e3);
+    if(!active) await gh('/actions/workflows/sync.yml/dispatches',{method:'POST',body:JSON.stringify({ref:'main'})});
+    LS.set('sc.lastsync',String(Date.now()));
+    const t0=Date.now();
+    while(Date.now()-t0<4*60e3){
+      await new Promise(r=>setTimeout(r, Date.now()-t0<30e3?12e3:8e3));
+      if(document.visibilityState!=='visible') continue;
+      const sha=await headSha();
+      if(sha && sha!==sha0){
+        const d=await decryptData(await ghRaw('/contents/data.enc?ref=daten'),pw);
+        const newer = !DATA.generated || new Date(d.generated)>=new Date(DATA.generated);
+        if(newer){ const y=scrollY, sheetOpen=$('#sheet').classList.contains('open'); setData(d); if(!sheetOpen){ render(); scrollTo(0,y); } }
+        syncBar('Aktuell ✓ Stand '+pad(new Date(d.generated).getHours())+':'+pad(new Date(d.generated).getMinutes())+' Uhr',true);
+        setTimeout(()=>syncBar(null),2500); return;
+      }
+      syncBar(Date.now()-t0<60e3?'Hole neue Daten von Strava …':'Fast fertig …');
+    }
+    syncBar(null);
+  }catch(e){ syncBar(null); if(manual) toast('Aktualisieren hat nicht geklappt – später nochmal versuchen.'); }
+  finally{ SYNC.busy=false; }
+}
+// Zum Aktualisieren nach unten ziehen (Home-Bildschirm-App hat das nicht von selbst)
+(function(){ let y0=null, pulling=false;
+  document.addEventListener('touchstart',e=>{ if(scrollY<=0 && !$('#sheet').classList.contains('open') && !document.querySelector('.menu')) { y0=e.touches[0].clientY; pulling=false; } else y0=null; },{passive:true});
+  document.addEventListener('touchmove',e=>{ if(y0==null) return; const dy=e.touches[0].clientY-y0; if(dy>70 && !pulling){ pulling=true; syncBar('Loslassen zum Aktualisieren'); } else if(dy<40 && pulling){ pulling=false; syncBar(null); } },{passive:true});
+  document.addEventListener('touchend',()=>{ if(pulling){ pulling=false; boot().then(()=>requestSync(true)); } y0=null; });
+})();
+
 // ---------- Start ----------
 async function boot(force){
   const pw=LS.get('sc.pw');
   if(!pw){ loginView(); return; }
   if(force) $('#app').innerHTML='<div class="loading">Lädt …</div>';
-  try{ const t=await fetchEnc(); setData(await decryptData(t,pw)); if(!$('#sheet').classList.contains('open')) render(); retryPending(); }
+  try{ const t=await fetchEnc(); setData(await decryptData(t,pw)); if(!$('#sheet').classList.contains('open')) render(); retryPending(); requestSync(false); }
   catch(e){ if(String(e&&e.message)==='net'){ if(DATA) render(); else $('#app').innerHTML='<div class="loading">Keine Verbindung.<br><br><button class="more" onclick="boot(true)">Nochmal versuchen</button></div>'; }
            else { LS.del('sc.pw'); loginView('Das Passwort passt nicht mehr. Bitte neu eingeben.'); } }
 }
-document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && DATA && DATA.generated && Date.now()-new Date(DATA.generated)>40*60000) boot(); });
+document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible' && DATA){ if(DATA.generated && Date.now()-new Date(DATA.generated)>10*60000) boot().then(()=>requestSync(false)); else requestSync(false); } });
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
 boot();
 </script>
