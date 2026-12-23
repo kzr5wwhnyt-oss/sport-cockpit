@@ -261,6 +261,22 @@ table.splits .sb{height:8px;border-radius:4px;background:var(--run)}
 #syncbar.on{transform:translate(-50%,0)}#syncbar.ok{background:#1d7a4c}
 #syncbar i{width:13px;height:13px;border:2px solid rgba(255,255,255,.35);border-top-color:#c8f169;border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+.rhead{display:flex;gap:16px;align-items:center}
+.rring{position:relative;width:104px;height:104px;flex:none}.rring svg{width:104px;height:104px;transform:rotate(-90deg)}
+.rring div{position:absolute;inset:0;display:grid;place-content:center;text-align:center}.rring b{font-family:var(--num);font-size:32px;line-height:1}.rring span{font-size:11px;color:rgba(255,255,255,.6)}
+.rrec{margin-top:14px;padding:12px;border-radius:12px;background:rgba(255,255,255,.08);font-size:14px;line-height:1.45}
+.fscore{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-family:var(--num);font-weight:750;color:#fff;background:#c9ccd1}
+.fscore.f1{background:#2f8a57}.fscore.f2{background:#9bbf8a}.fscore.f3{background:#e3b53c}.fscore.f4{background:#d4503a}
+.rdays{height:92px}.rdays .day span{color:var(--muted)}.rdays .day em{font-style:normal;font-size:10px;color:var(--muted);font-family:var(--num)}
+.tips{margin-top:12px;padding:12px;border-radius:12px;background:var(--soft);font-size:13px}.tips>b{display:block;margin-bottom:6px}
+.tips div{display:flex;gap:8px;margin:6px 0;line-height:1.4}
+.rng{font-size:12px;font-weight:650;padding:3px 9px;border-radius:999px;color:var(--muted)}.rng.on{background:var(--deep);color:#fff}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:1px;background:#c9ccd1}
+.dot.f1{background:#2f8a57}.dot.f2{background:#9bbf8a}.dot.f3{background:#e3b53c}.dot.f4{background:#d4503a}
+.sugg{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.sugg:first-of-type{border-top:0}
+.sugg .si{font-size:22px;line-height:1;flex:none;width:30px;text-align:center}
+.sugg b{display:block;font-size:15px}.sugg p{margin:4px 0 0;font-size:13px;line-height:1.45}
+.tabs button{font-size:10.5px}
 </style>
 </head>
 <body>
@@ -310,6 +326,7 @@ function decode(str){ const pts=[]; let i=0,lat=0,lng=0; while(i<str.length){ le
 const ICON = {
   home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/></svg>',
   list:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>',
+  heart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/><path d="M3 12h4l2-3 3 6 2-3h7"/></svg>',
   stats:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
   trophy:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 20h8"/></svg>',
   plan:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="m9 15 2 2 4-4"/></svg>',
@@ -458,12 +475,12 @@ function render(){
   const ath=DATA.athlete||{};
   const h=new Date().getHours();
   const gruss = h<5?'Gute Nacht':h<11?'Guten Morgen':h<14?'Mahlzeit':h<18?'Hallo':'Guten Abend';
-  const titles={home:'Überblick',plan:'Trainingsplan',list:'Aktivitäten',stats:'Statistik',recs:'Rekorde'};
+  const titles={home:'Überblick',plan:'Trainingsplan',form:'Form & Erholung',list:'Aktivitäten',stats:'Statistik',recs:'Rekorde'};
   const groupsHere=Object.keys(GROUPS).filter(k=>ACTS.some(a=>a.g===k)).sort((a,b)=>ACTS.filter(x=>x.g===b).length-ACTS.filter(x=>x.g===a).length);
-  const chips = S.tab==='recs' || S.tab==='plan' || groupsHere.length<2 ? '' : `<div class="chips">${['all',...groupsHere].map(k=>`<button class="chip ${S.filter===k?'on':''}" data-f="${k}">${k==='all'?'Alle':`<i style="background:${GROUPS[k].color}"></i>${GROUPS[k].label}`}</button>`).join('')}</div>`;
+  const chips = S.tab==='recs' || S.tab==='plan' || S.tab==='form' || groupsHere.length<2 ? '' : `<div class="chips">${['all',...groupsHere].map(k=>`<button class="chip ${S.filter===k?'on':''}" data-f="${k}">${k==='all'?'Alle':`<i style="background:${GROUPS[k].color}"></i>${GROUPS[k].label}`}</button>`).join('')}</div>`;
   let body='';
   if(!ACTS.length) body='<div class="empty">Noch keine Aktivitäten gefunden.<br>Sobald etwas auf Strava ist, erscheint es hier.</div>';
-  else body = ({home:viewHome,plan:viewPlan,list:viewList,stats:viewStats,recs:viewRecs}[S.tab]||viewHome)();
+  else body = ({home:viewHome,plan:viewPlan,form:viewForm,list:viewList,stats:viewStats,recs:viewRecs}[S.tab]||viewHome)();
   $('#app').innerHTML = `
   <header class="top"><div class="wrap">
     <div class="toprow"><div><div class="hello">${gruss}${ath.firstname?', '+esc(ath.firstname):''}</div><h1>${titles[S.tab]}</h1></div>
@@ -473,16 +490,17 @@ function render(){
   <main class="wrap">${body}
     <div class="foot">Stand ${stand()} · Daten von Strava</div>
   </main>
-  <nav class="tabs">${[['home','Überblick',ICON.home],['plan','Plan',ICON.plan],['list','Aktivitäten',ICON.list],['stats','Statistik',ICON.stats],['recs','Rekorde',ICON.trophy]].map(([k,l,i])=>`<button data-tab="${k}" class="${S.tab===k?'on':''}">${i}${l}</button>`).join('')}</nav>`;
+  <nav class="tabs">${[['home','Überblick',ICON.home],['plan','Plan',ICON.plan],['form','Form',ICON.heart],['list','Aktivitäten',ICON.list],['stats','Statistik',ICON.stats],['recs','Rekorde',ICON.trophy]].map(([k,l,i])=>`<button data-tab="${k}" class="${S.tab===k?'on':''}">${i}${l}</button>`).join('')}</nav>`;
   afterRender();
 }
 function stand(){ if(!DATA.generated) return '–'; const g=new Date(DATA.generated); const m=Math.round((Date.now()-g)/60000);
   if(m<60) return `vor ${Math.max(1,m)} Min.`; if(m<60*24) return `vor ${Math.round(m/60)} Std.`; return `${g.getDate()}.${g.getMonth()+1}. ${pad(g.getHours())}:${pad(g.getMinutes())}`; }
 
 document.addEventListener('click', e => {
-  const t=e.target.closest('[data-peoff],[data-pesave],[data-pereset],#planEdit,[data-pfm],[data-tab],[data-f],[data-a],[data-y],[data-lv],[data-hrsave],#menuBtn,#moreBtn,#goalBtn,[data-close],#heatBtn,#wBtn');
+  const t=e.target.closest('[data-frange],[data-peoff],[data-pesave],[data-pereset],#planEdit,[data-pfm],[data-tab],[data-f],[data-a],[data-y],[data-lv],[data-hrsave],#menuBtn,#moreBtn,#goalBtn,[data-close],#heatBtn,#wBtn');
   if(!t) return;
-  if(t.dataset.peoff){ const ws=ymd(addDays(monday(new Date()),7*(+t.dataset.peoff))); const sc=schedFor(ws); PE={...PE,off:+t.dataset.peoff,ws,s:JSON.parse(JSON.stringify(sc.s)),custom:sc.custom,add:null}; renderPE(true); }
+  if(t.dataset.frange){ LS.set('sc.frange',t.dataset.frange); const y=scrollY; render(); scrollTo(0,y); }
+  else if(t.dataset.peoff){ const ws=ymd(addDays(monday(new Date()),7*(+t.dataset.peoff))); const sc=schedFor(ws); PE={...PE,off:+t.dataset.peoff,ws,s:JSON.parse(JSON.stringify(sc.s)),custom:sc.custom,add:null}; renderPE(true); }
   else if(t.dataset.pesave!==undefined){ peSave(false); }
   else if(t.dataset.pereset!==undefined){ peSave(true); }
   else if(t.id==='planEdit'){ openPlanEdit(0); }
@@ -538,7 +556,7 @@ function viewHome(){
   const ly=A.filter(a=>a.d.getFullYear()===y-1 && a.d<=new Date(y-1,now.getMonth(),now.getDate(),23,59));
   const last=A[0];
   const streak=weekStreak(A);
-  return `${todayMini()}
+  return `${todayMini()}${formMini()}
   <section class="card hero">
     <div class="weekhead"><div>
       <h2>Diese Woche</h2>
@@ -1004,8 +1022,9 @@ function dayStatus(e, isToday){
   if(e.miss) return ['miss','✗'];
   return isToday?['now','●']:['plan','○'];
 }
+function morningLoad(P){ const L=P.load||[]; if(!L.length) return null; const last=L[L.length-1]; return last.d===ymd(new Date())&&L.length>1 ? {...L[L.length-2], ctl:L[L.length-2].ctl, atl:L[L.length-2].atl} : last; }
 function recoveryTxt(P){
-  const r=P.recovery; const L=P.load&&P.load.length?P.load[P.load.length-1]:null;
+  const r=P.recovery; const L=morningLoad(P);
   let form='';
   if(L){ const t=L.tsb; form = t>5?'frisch – bereit für harte Einheiten':t>-10?'ausgeglichen':t>-25?'belastet – Training wirkt, auf Schlaf achten':'stark ermüdet – Ruhe einplanen'; }
   let rdy='';
@@ -1047,20 +1066,6 @@ function viewPlan(){
   }
   const xsT=xList(c.sched.s,wd);
   if(xsT.length) html+=`<section class="card"><h2>Außerdem heute</h2>${xsT.map(x=>`<div class="rec"><div class="l"><b>${XT[x.t].ic} ${XT[x.t].n}${x.t==='gym'&&x.f?' · '+XF[x.f]:''}</b><span>${x.min} min · ${XI[(x.i||2)-1]}${x.t==='gym'&&se&&wKind(c.sched.s[String(wd)],fp)==='hard'?' · erst Rad, dann Gym':''}</span></div><div class="v">${xDone(new Date(),x.t)?'✓':''}</div></div>`).join('')}</section>`;
-  html+=readinessCard(c);
-  // Erholung & Form
-  if(rc.L){
-    const L=P.load.slice(-42); const W=340,H=90; const mx=Math.max(...L.map(x=>Math.max(x.ctl,x.atl)),10), mn=Math.min(0,...L.map(x=>x.tsb));
-    const y=v=>6+(H-12)*(1-(v-mn)/(mx-mn)), x=i=>i/(L.length-1)*W;
-    const line=k=>L.map((p,i)=>`${i?'L':'M'}${x(i).toFixed(1)} ${y(p[k]).toFixed(1)}`).join('');
-    const zero=y(0);
-    let bars=''; L.forEach((p,i)=>{ const yy=y(p.tsb); bars+=`<rect x="${(x(i)-2.5).toFixed(1)}" y="${Math.min(yy,zero).toFixed(1)}" width="5" height="${Math.abs(yy-zero).toFixed(1)}" fill="${p.tsb>=0?'#bfe3cc':'#f3c9bd'}"/>`; });
-    html+=`<section class="card"><h2>Form & Erholung <small>letzte 6 Wochen</small></h2>
-      <div class="kpis" style="margin-top:0"><div class="kpi"><b>${nf0.format(rc.L.ctl)}</b><span>Fitness (CTL)</span></div><div class="kpi"><b>${nf0.format(rc.L.atl)}</b><span>Ermüdung (ATL)</span></div><div class="kpi"><b>${rc.L.tsb>0?'+':''}${nf0.format(rc.L.tsb)}</b><span>Form (TSB)</span></div></div>
-      <div style="margin:10px 0 4px;font-weight:600">${rc.form}</div><div class="muted" style="font-size:13px">${rc.rdy}</div>
-      <div class="chart" style="margin-top:10px"><svg viewBox="0 0 ${W} ${H}">${bars}<line x1="0" x2="${W}" y1="${zero}" y2="${zero}" stroke="#ccc"/><path d="${line('ctl')}" fill="none" stroke="#12372a" stroke-width="2"/><path d="${line('atl')}" fill="none" stroke="#d4503a" stroke-width="1.6" opacity=".8"/></svg></div>
-      <div class="legend"><span><i style="background:#12372a"></i>Fitness</span><span><i style="background:#d4503a"></i>Ermüdung</span><span><i style="background:#bfe3cc"></i>Form</span></div></section>`;
-  }
   // Woche
   const rows=[0,1,2,3,4,5,6].map(i=>{ const d=c.dayOf(i)||{}; const s2=c.sessOf(i); const isT=sameWeek&&i===wd; let [cls,ic]=dayStatus(d,isT);
     { const xs0=xList(c.sched.s,i), dd0=addDays(monday(new Date()),i); if(!c.sessOf(i)&&xs0.length&&!d.extra){ const done=xs0.every(x=>xDone(dd0,x.t)); [cls,ic]= done?['ok','✓']:(dd0<new Date(new Date().toDateString())?['miss','✗']:(isT?['now','●']:['plan','○'])); } }
@@ -1078,19 +1083,6 @@ function viewPlan(){
     let s=`<svg viewBox="0 0 340 110">`; ws.forEach((w,i)=>{ const h=w.level/6*80; s+=`<rect x="${(i*bw+bw*.18).toFixed(1)}" y="${90-h}" width="${(bw*.64).toFixed(1)}" height="${h}" rx="4" fill="${w.kind==='deload'?'#d9e7df':(i===ws.length-1?'#12372a':'#7fa392')}"/><text x="${(i*bw+bw/2).toFixed(1)}" y="${86-h}" font-size="9" text-anchor="middle" fill="#6c7078">${w.ftp}</text><text x="${(i*bw+bw/2).toFixed(1)}" y="104" font-size="10" text-anchor="middle" fill="#6c7078">W${w.n}</text>`; });
     html+=`<section class="card chart"><h2>Steigerung <small>Stufe (Balken) · Plan-FTP (Zahl)</small></h2>${s}</svg><div class="legend"><span><i style="background:#7fa392"></i>Belastung</span><span><i style="background:#d9e7df"></i>Entlastung</span></div></section>`;
   }
-  // Leistungswerte
-  const F=P.ftp, V0=P.vo2; const V = V0 ? {...V0, value: Math.round((10.8*V0.p5/curWeight()+7)*10)/10} : null;
-  html+=wkgCard();
-  const spark=(h,fmt)=>{ if(!h||h.length<2) return ''; const v=h.map(x=>x.v), mx=Math.max(...v), mn=Math.min(...v); const W=140,H=34; const pts=v.map((y,i)=>`${(i/(v.length-1)*W).toFixed(1)},${(H-3-(mx===mn?.5:(y-mn)/(mx-mn))*(H-6)).toFixed(1)}`).join(' ');
-    return `<svg viewBox="0 0 ${W} ${H}" style="width:140px;height:34px"><polyline points="${pts}" fill="none" stroke="#12372a" stroke-width="2"/></svg>`; };
-  html+=`<section class="card"><h2>Leistungswerte</h2>
-    <div class="rec"><div class="l"><b>FTP (Trainingswert)</b><span>Basis für alle Wattangaben · Plan-Start ${P.weeks[0].ftp} W, steigt wöchentlich, wenn Puls und Leistung passen</span></div><div class="v">${P.ftp_plan} W</div></div>
-    <div class="rec" ${F.act?`data-a="${F.act}"`:''}><div class="l"><b>FTP aus deinen Runden</b><span>${esc(F.src)}${F.date?' · '+dateTxt(new Date(F.date+'T12:00')):''}${F.below?` · ohne Maximaltest nur eine Untergrenze, deshalb gilt mindestens der Planwert ${F.pdf} W`:''}</span></div><div class="v">${F.data||F.value} W</div></div>
-    ${V?`<div class="rec" ${V.act?`data-a="${V.act}"`:''}><div class="l"><b>VO2max (Schätzung)</b><span>aus bester 5-min-Leistung ${V.p5} W der letzten 60 Tage bei ${String(curWeight()).replace('.',',')} kg · ml/kg/min</span>${V.hist&&V.hist.length>1?`<div style="margin-top:6px">${spark(V.hist)}</div><span>Verlauf je Monat</span>`:''}</div><div class="v">${String(V.value).replace('.',',')}</div></div>`:''}
-    ${P.hrmax?`<div class="rec"><div class="l"><b>Höchster Puls</b><span>gemessen in den letzten 12 Monaten</span></div><div class="v">${P.hrmax}</div></div>`:''}
-    <div class="muted" style="font-size:12px;margin-top:6px">VO2max ≈ 10,8 × 5-min-Watt ÷ kg + 7 (ACSM-Formel). Ohne echten 5-min-Maximaltest ist es eine Untergrenze.</div></section>`;
-  html+=`<section class="card"><h2>Leistungszonen <small>aus Plan-FTP ${fp} W</small></h2><table class="ztab">${P.zones.map(z=>`<tr><td><i style="background:${zoneColor((z.lo+(z.hi||z.lo*1.1))/2,fp)}"></i>${z.n}</td><td>${z.hi?`${z.lo}–${z.hi} W`:`> ${z.lo} W`}</td></tr>`).join('')}</table></section>`;
-  if(P.hrzones) html+=`<section class="card"><h2>Pulszonen <small>aus HFmax ${P.hrmax}</small></h2><table class="ztab">${P.hrzones.map(z=>`<tr><td>${z.n}</td><td>${z.lo}–${z.hi} bpm</td></tr>`).join('')}</table></section>`;
   html+=`<section class="card"><h2>Stufe anpassen</h2><div class="lvbtn"><button data-lv="-1" aria-label="leichter">−</button><div style="text-align:center"><b style="font-size:20px">Stufe ${lvl}</b><div class="muted" style="font-size:12px">${c.off?`manuell ${c.off>0?'+':''}${c.off} · berechnet wäre ${cur.level}`:'automatisch berechnet'}</div></div><button data-lv="1" aria-label="schwerer">+</button></div>
     <div class="muted" style="font-size:12px;margin-top:8px">Nur nutzen, wenn sich der Plan deutlich zu leicht oder zu schwer anfühlt. ${c.off?'<button data-lv="'+(-c.off)+'" style="text-decoration:underline;font-weight:600">Zurück auf automatisch</button>':''}</div></section>`;
   return html;
@@ -1433,11 +1425,199 @@ function readinessCard(c){
     <div class="muted" style="font-size:12px;margin-top:6px">Vorhersage aus deiner Fitness (CTL) und Ermüdung (ATL) plus allen geplanten Einheiten – Rad, Gym und Laufen. Gym und Laufen gehen mit einer Schätzung nach Dauer und Intensität ein, bis die echte Aktivität aus Strava da ist.</div></section>`;
 }
 
+// ---------- Form & Erholung (eigene Seite) ----------
+function lerp(x,x0,x1,y0,y1){ return y0+(Math.max(x0,Math.min(x1,x))-x0)/(x1-x0)*(y1-y0); }
+function readiness(c){
+  const P=c.P, L=P.load||[]; if(!L.length) return null;
+  const today=ymd(new Date()), last=L[L.length-1];
+  const morning = morningLoad(P);
+  const tsb=morning.tsb, ctl=morning.ctl||0, atl=morning.atl||0;
+  let sc = tsb>=5 ? lerp(tsb,5,20,85,100) : tsb>=-10 ? lerp(tsb,-10,5,60,85) : tsb>=-20 ? lerp(tsb,-20,-10,40,60) : tsb>=-30 ? lerp(tsb,-30,-20,20,40) : lerp(tsb,-45,-30,0,20);
+  const why=[];
+  const r=P.recovery; let hLeft=0;
+  if(r){ hLeft=Math.round((new Date(r.ready)-Date.now())/36e5); if(hLeft>0){ sc-=Math.min(25,hLeft); why.push(`noch ca. ${hLeft} Std. Erholung von der letzten harten Einheit`); } }
+  const acwr = ctl>5 ? atl/ctl : null;
+  if(acwr && acwr>1.5){ sc-=10; why.push('Belastung der letzten Tage deutlich über deinem Schnitt'); }
+  sc=Math.round(Math.max(0,Math.min(100,sc)));
+  const lab = sc>=75?['Bereit für harte Einheiten','f1'] : sc>=55?['Gut – normales Training','f2'] : sc>=35?['Eher locker – Grundlage','f3'] : ['Erholung empfohlen','f4'];
+  why.unshift(`Form ${sgn(tsb)} (Fitness ${Math.round(ctl)}, Ermüdung ${Math.round(atl)})`);
+  return {sc,lab,why,tsb,ctl,atl,hLeft,acwr};
+}
+function formMini(){
+  const c=planCtx(); if(!c) return ''; const R=readiness(c); if(!R) return '';
+  return `<section class="card"><h2>Form heute</h2><button class="todaymini" data-tab="form"><div class="tt"><b>${R.lab[0]}</b><span>Bereitschaft ${R.sc}/100 · Form ${sgn(R.tsb)}</span></div><span class="fscore ${R.lab[1]}">${R.sc}</span></button></section>`;
+}
+function readyHero(c){
+  const R=readiness(c); if(!R) return '';
+  const se=c.sessOf(c.wd), kind=wKind(c.sched.s[String(c.wd)],c.fp);
+  let rec='';
+  if(se && kind==='hard' && R.sc<35) rec=`Heute steht <b>${esc(se.title)}</b> an. Du bist ziemlich müde – lieber auf morgen schieben oder nur locker Grundlage fahren.`;
+  else if(se && kind==='hard' && R.sc<55) rec=`Heute steht <b>${esc(se.title)}</b> an. Machbar – gut einfahren, und wenn die Watt nicht kommen, nach dem ersten Block abbrechen.`;
+  else if(se && kind==='hard') rec=`Gute Voraussetzungen für <b>${esc(se.title)}</b> heute.`;
+  else if(se) rec=`Heute: <b>${esc(se.title)}</b> – passt zu deiner Form.`;
+  else rec = R.sc>=75 ? 'Ruhetag im Plan, und du bist frisch – genieß ihn, morgen kann es hart werden.' : 'Ruhetag – genau richtig, die Erholung wirkt.';
+  const C=2*Math.PI*44;
+  const col={f1:'#2f8a57',f2:'#9bbf8a',f3:'#e3b53c',f4:'#d4503a'}[R.lab[1]];
+  return `<section class="card hero"><h2>Bereitschaft heute</h2>
+    <div class="rhead"><div class="rring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="none" stroke="rgba(255,255,255,.14)" stroke-width="9"/><circle cx="50" cy="50" r="44" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${C*R.sc/100} ${C}"/></svg><div><b>${R.sc}</b><span>von 100</span></div></div>
+    <div><div style="font-size:20px;font-weight:750;line-height:1.2">${R.lab[0]}</div><div class="muted" style="font-size:13px;margin-top:6px">${R.why.map(esc).join(' · ')}</div></div></div>
+    <div class="rrec">${rec}</div></section>`;
+}
+function recoveryCard(c){
+  const P=c.P, L=(P.load||[]).slice(-7); if(!L.length) return ''; const rc=recoveryTxt(P), kg=curWeight();
+  const mx=Math.max(...L.map(x=>x.tss),50);
+  const bars=L.map(x=>{ const d=new Date(x.d+'T12:00:00'); return `<div class="day"><i class="${x.tss?'has':''}" style="height:${x.tss?Math.max(8,x.tss/mx*56):4}px;background:${x.tss>=150?'#d4503a':x.tss>=80?'#e3b53c':x.tss?'#7fa392':'#e7e5dd'}"></i><em>${x.tss||''}</em><span>${WD[(d.getDay()+6)%7]}</span></div>`; }).join('');
+  const hard=L.slice(-1)[0];
+  return `<section class="card"><h2>Erholung <small>Belastung je Tag (TSS)</small></h2>
+    <div class="days rdays">${bars}</div>
+    <div style="margin:10px 0 2px;font-weight:600">${rc.form||''}</div><div class="muted" style="font-size:13px">${rc.rdy||'Keine harte Einheit in letzter Zeit.'}</div>
+    <div class="tips"><b>So erholst du dich schneller</b>
+      <div>😴 <span><b>Schlaf:</b> 8–9 Std., nach harten Tagen eher mehr. Der wichtigste Erholungsfaktor.</span></div>
+      <div>🍝 <span><b>Nach harten Einheiten:</b> innerhalb 1 Std. ca. ${Math.round(kg*1)}–${Math.round(kg*1.2)} g Kohlenhydrate + ${Math.round(kg*0.3)} g Eiweiß (z. B. Nudeln mit Quark, Reis mit Hähnchen).</span></div>
+      <div>🥚 <span><b>Eiweiß am Tag:</b> ca. ${Math.round(kg*1.6)}–${Math.round(kg*2)} g, verteilt auf 4 Mahlzeiten.</span></div>
+      <div>💧 <span><b>Trinken:</b> pro Stunde Training ca. 0,5–0,75 l zusätzlich, mit einer Prise Salz.</span></div>
+      <div>🚶 <span><b>Ruhetage aktiv:</b> 20–30 min locker bewegen und dehnen statt nur sitzen.</span></div></div></section>`;
+}
+function formChart(c){
+  const P=c.P, n=+(LS.get('sc.frange')||42), L=(P.load||[]).slice(-n); if(L.length<2) return '';
+  const W=340,H=110; const mx=Math.max(...L.map(x=>Math.max(x.ctl,x.atl)),10), mn=Math.min(0,...L.map(x=>x.tsb));
+  const y=v=>6+(H-18)*(1-(v-mn)/(mx-mn)), x=i=>i/(L.length-1)*W, zero=y(0);
+  const line=k=>L.map((p,i)=>`${i?'L':'M'}${x(i).toFixed(1)} ${y(p[k]).toFixed(1)}`).join('');
+  const bw=Math.max(1.5,W/L.length*.7);
+  let bars=''; L.forEach((p,i)=>{ const yy=y(p.tsb); bars+=`<rect x="${(x(i)-bw/2).toFixed(1)}" y="${Math.min(yy,zero).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.abs(yy-zero).toFixed(1)}" fill="${p.tsb>=0?'#bfe3cc':p.tsb>-25?'#f3dcc0':'#f3c9bd'}"/>`; });
+  const lab=[0,Math.floor(L.length/2),L.length-1].map(i=>{ const d=new Date(L[i].d+'T12:00:00'); return `<text x="${Math.min(W-2,Math.max(2,x(i)))}" y="${H}" font-size="10" fill="#6c7078" text-anchor="${i===0?'start':i===L.length-1?'end':'middle'}">${d.getDate()}.${d.getMonth()+1}.</text>`; }).join('');
+  const l=morningLoad(P)||L[L.length-1];
+  return `<section class="card chart"><h2>Form-Verlauf <small><button class="rng ${n===42?'on':''}" data-frange="42">6 Wo</button><button class="rng ${n===84?'on':''}" data-frange="84">12 Wo</button></small></h2>
+    <div class="kpis" style="margin-top:0"><div class="kpi"><b>${Math.round(l.ctl)}</b><span>Fitness (CTL)</span></div><div class="kpi"><b>${Math.round(l.atl)}</b><span>Ermüdung (ATL)</span></div><div class="kpi"><b>${sgn(l.tsb)}</b><span>Form heute (TSB)</span></div></div>
+    <div style="margin-top:10px"><svg viewBox="0 0 ${W} ${H+2}">${bars}<line x1="0" x2="${W}" y1="${zero}" y2="${zero}" stroke="#ccc"/><path d="${line('ctl')}" fill="none" stroke="#12372a" stroke-width="2"/><path d="${line('atl')}" fill="none" stroke="#d4503a" stroke-width="1.6" opacity=".8"/>${lab}</svg></div>
+    <div class="legend"><span><i style="background:#12372a"></i>Fitness</span><span><i style="background:#d4503a"></i>Ermüdung</span><span><i style="background:#bfe3cc"></i>Form +</span><span><i style="background:#f3c9bd"></i>Form −</span></div>
+    <div class="muted" style="font-size:12px;margin-top:8px"><b>Fitness</b> = Trainingsbelastung der letzten 6 Wochen, <b>Ermüdung</b> = der letzten 7 Tage, <b>Form</b> = Fitness − Ermüdung. Im Aufbau ist eine Form von −10 bis −25 normal; vor einem Rennen sollte sie bei +5 bis +15 liegen.</div></section>`;
+}
+function loadMetrics(c){
+  const L=c.P.load||[]; if(L.length<15) return '';
+  const l=L[L.length-1], w1=L[L.length-8], ramp=l.ctl-(w1?w1.ctl:l.ctl);
+  const acwr=l.ctl>5?l.atl/l.ctl:null;
+  const last7=L.slice(-7).map(x=>x.tss), mean=last7.reduce((a,b)=>a+b,0)/7, sd=Math.sqrt(last7.reduce((a,b)=>a+(b-mean)**2,0)/7);
+  const mono=sd>0?mean/sd:null, strain=mono?Math.round(mean*7*mono):null;
+  const mon=ymd(monday(new Date())), thisW=L.filter(x=>x.d>=mon).reduce((a,b)=>a+b.tss,0);
+  const pm=ymd(addDays(monday(new Date()),-7)), prevW=L.filter(x=>x.d>=pm&&x.d<mon).reduce((a,b)=>a+b.tss,0);
+  const row=(cls,t,v,s)=>`<div class="rec"><div class="l"><b><i class="dot ${cls}"></i>${t}</b><span>${s}</span></div><div class="v">${v}</div></div>`;
+  const rr = ramp>8?['f4','zu schnell – Risiko für Übermüdung, eine Woche ruhiger']:ramp>=3?['f1','gute Steigerung (Ziel +3 bis +7 pro Woche)']:ramp>=0?['f2','stabil – für Fortschritt etwas mehr Umfang']:['f3','Fitness sinkt – ok in der Entlastung, sonst mehr trainieren'];
+  const ar = acwr==null?null: acwr>1.5?['f4','deutlich mehr als gewohnt – Verletzungs-/Übermüdungsrisiko']:acwr>1.3?['f3','etwas mehr als gewohnt – im Auge behalten']:acwr>=0.8?['f1','im optimalen Bereich (0,8–1,3)']:['f2','weniger als gewohnt – Erholung oder Trainingslücke'];
+  const mr = mono==null?null: mono>2?['f4','sehr gleichförmig – harte und leichte Tage klarer trennen']:mono>1.5?['f3','eher gleichförmig']:['f1','gute Abwechslung von hart und leicht'];
+  return `<section class="card"><h2>Belastung im Detail</h2>
+    ${row(rr[0],'Fitness-Anstieg (7 Tage)',(ramp>=0?'+':'−')+nf1.format(Math.abs(ramp)),rr[1])}
+    ${ar?row(ar[0],'Akut : chronisch',nf1.format(acwr),ar[1]):''}
+    ${mr?row(mr[0],'Monotonie',nf1.format(mono),mr[1]+(strain?` · Strain ${strain}`:'')):''}
+    ${row('f2','Belastung diese Woche',Math.round(thisW),`Vorwoche ${Math.round(prevW)} (TSS)`)}
+    <div class="muted" style="font-size:12px;margin-top:6px">Akut : chronisch = Ermüdung ÷ Fitness. Monotonie = Ø Tagesbelastung ÷ Schwankung der letzten 7 Tage (nach Foster). Hohe Monotonie und hoher Strain gehen oft einer Erkältung oder einem Leistungsloch voraus.</div></section>`;
+}
+function efData(){
+  const since=addDays(new Date(),-84);
+  return ACTS.filter(a=>a.g==='ride'&&a.d>=since&&a.mov>=1800).map(a=>{ const pw=(DET[a.id]||{}).pw||{}; const np=pw.np||a.np; const ef=(pw.ef&&!a.hr_man)?pw.ef:(np&&a.hr?np/a.hr:null); return {a,ef,dec:pw.dec}; }).filter(x=>x.ef);
+}
+function effCard(){
+  const E=efData(); if(E.length<3) return '';
+  const wk={}; E.forEach(x=>{ const k=ymd(monday(x.a.d)); (wk[k]=wk[k]||[]).push(x.ef); });
+  const ks=Object.keys(wk).sort(), v=ks.map(k=>wk[k].reduce((a,b)=>a+b,0)/wk[k].length);
+  const W=320,H=60, mx=Math.max(...v), mn=Math.min(...v);
+  const pts=v.map((y,i)=>`${(v.length<2?W/2:i/(v.length-1)*W).toFixed(1)},${(H-6-(mx===mn?.5:(y-mn)/(mx-mn))*(H-12)).toFixed(1)}`).join(' ');
+  const now4=E.filter(x=>x.a.d>=addDays(new Date(),-28)).map(x=>x.ef), pre4=E.filter(x=>x.a.d<addDays(new Date(),-28)&&x.a.d>=addDays(new Date(),-56)).map(x=>x.ef);
+  const av=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null, ch=av(now4)&&av(pre4)?(av(now4)/av(pre4)-1)*100:null;
+  const decs=E.filter(x=>x.dec!=null&&x.a.mov>=3600).slice(0,3);
+  return `<section class="card"><h2>Herz & Effizienz <small>Watt pro Herzschlag</small></h2>
+    <div class="row" style="justify-content:space-between;align-items:baseline"><div class="big num" style="font-size:34px">${nf1.format(av(now4)||v[v.length-1])}<small>W/bpm</small></div>${ch!=null?`<span class="delta ${ch>=1?'up':ch<=-3?'down':'eq'}">${ch>=0?'+':'−'}${nf1.format(Math.abs(ch))} %</span>`:''}</div>
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;margin-top:8px"><polyline points="${pts}" fill="none" stroke="#12372a" stroke-width="2.2" stroke-linejoin="round"/></svg>
+    <div class="muted" style="font-size:13px;margin-top:4px">${ch==null?'Verlauf der letzten 12 Wochen.':ch>=1?'Steigt: Du trittst bei gleichem Puls mehr Watt – die Grundlage wird besser.':ch<=-3?'Sinkt: Bei gleichem Puls weniger Watt – Zeichen für Müdigkeit, Hitze oder Infekt. Ein paar lockere Tage helfen.':'Stabil.'}</div>
+    ${decs.length?`<div style="margin-top:10px;font-weight:650;font-size:14px">Puls-Drift auf langen Fahrten</div>${decs.map(x=>`<button class="rec" data-a="${x.a.id}"><div class="l"><b>${esc(x.a.name)}</b><span>${dateTxt(x.a.d)} · ${dur(x.a.mov)}</span></div><div class="v" style="color:${x.dec>5?'var(--down)':'var(--up)'}">${nf1.format(x.dec)} %</div></button>`).join('')}<div class="muted" style="font-size:12px">Unter 5 % = gute Ausdauer. Darüber hält dein Körper das Tempo noch nicht stabil – längere, lockere Grundlagenfahrten helfen.</div>`:''}</section>`;
+}
+// Verbesserungsvorschläge aus den Daten
+function suggestions(c){
+  const P=c.P, fp=c.fp, kg=curWeight(), L=P.load||[], S0=[], since28=addDays(new Date(),-28);
+  const W=p=>Math.round(fp*p/5)*5;
+  const add=(pri,ic,t,why,todo)=>S0.push({pri,ic,t,why,todo});
+  // 1) Schwäche im Leistungsprofil ggü. Gleichaltrigen
+  const sex=(DATA.athlete&&DATA.athlete.sex)==='F'?'F':'M', band=Math.max(20,Math.min(70,Math.floor(ageNow()/10)*10));
+  const B=pfBest(addDays(new Date(),-56),null,[5,60,300,1200]);
+  const pr=[5,60,300,1200].filter(d=>B[d]).map(d=>({d,p:peerPct(B[d].w/kg,PEER[sex][d][band])}));
+  if(pr.length>=3){ const avg=pr.reduce((a,b)=>a+b.p,0)/pr.length, wk=pr.reduce((a,b)=>b.p<a.p?b:a);
+    if(avg-wk.p>=10){ const T={5:['Sprint (5 s)',`1× pro Woche 6–8× 10–15 s Vollgas-Sprint aus dem Rollen, dazwischen 4–5 min locker – z. B. am Ende einer Grundlage.`],
+      60:['Antritt (1 min)',`6× 1 min bei ${W(1.3)}–${W(1.5)} W, dazwischen 4 min locker. 1× pro Woche statt der Over-Unders.`],
+      300:['VO2max (5 min)',`5× 4 min bei ${W(1.1)}–${W(1.2)} W, 4 min Pause. Mit „Woche selbst planen“ als eigenes Workout anlegen.`],
+      1200:['Schwelle (20 min)',`3× 15 min bei ${W(.9)}–${W(.95)} W oder 2× 20 min – die Schwelle ist die Basis für lange Anstiege.`]}[wk.d];
+      add(80,'🎯',`Schwäche gezielt angehen: ${T[0]}`,`Im Vergleich mit Fahrern ${band}–${band+9} liegst du hier bei Top ${Math.max(1,Math.round(100-wk.p))} %, im Schnitt aber bei Top ${Math.max(1,Math.round(100-avg))} %.`,T[1]); } }
+  // 2) Intensitätsverteilung (Zeit in Zonen, 4 Wochen)
+  let z12=0,z3=0,z4=0; ACTS.forEach(a=>{ if(a.g!=='ride'||a.d<since28) return; const h=((DET[a.id]||{}).pw||{}).hist; if(!h) return; h.forEach((s,i)=>{ const w=i*10+5; if(w<=0.75*fp) z12+=s; else if(w<=0.9*fp) z3+=s; else z4+=s; }); });
+  const zt=z12+z3+z4;
+  if(zt>3*3600){ const p12=z12/zt*100, p3=z3/zt*100, p4=z4/zt*100, Z=`Locker ${Math.round(p12)} % · Tempo ${Math.round(p3)} % · Hart ${Math.round(p4)} %`;
+    if(p3>25) add(70,'⚖️','Weniger „mittleres“ Tempo',`${Z} (4 Wochen). Viel Zeit zwischen ${W(.76)} und ${W(.9)} W macht müde, bringt aber weniger als locker oder richtig hart.`,`Grundlage wirklich locker unter ${W(.75)} W fahren, dafür die harten Einheiten voll durchziehen (Ziel: ca. 80 % locker, 20 % hart).`);
+    else if(p12<65) add(60,'🐢','Mehr locker fahren',`${Z} (4 Wochen).`,`Mindestens 75–80 % der Zeit unter ${W(.75)} W. Das baut die Grundlage für die harten Einheiten auf.`);
+    else if(p4<4) add(55,'🔥','Etwas mehr Intensität',`${Z} (4 Wochen). Kaum Zeit über ${W(.9)} W.`,`1–2 harte Einheiten pro Woche (Schwelle oder VO2max) bringen die FTP am schnellsten nach oben.`);
+    else add(10,'✅','Gute Intensitätsverteilung',`${Z} (4 Wochen).`,'So weitermachen.'); }
+  // 3) Umfang / Fitness-Anstieg über 4 Wochen
+  if(L.length>=29){ const r4=(L[L.length-1].ctl-L[L.length-29].ctl)/4;
+    if(r4<1) add(65,'📈','Umfang langsam steigern',`Deine Fitness ist in den letzten 4 Wochen kaum gestiegen (${r4>=0?'+':'−'}${nf1.format(Math.abs(r4))} pro Woche).`,'Pro Woche ca. 10 % mehr Zeit: z. B. die Grundlage um 15–20 min verlängern oder eine lockere Einheit ergänzen.');
+    else if(r4<=7) add(8,'✅','Fitness wächst stetig',`+${nf1.format(r4)} pro Woche über 4 Wochen – im grünen Bereich.`,'So weitermachen, nach 3 Belastungswochen kommt automatisch eine Entlastung.');
+    if(r4>7) add(75,'🛑','Steigerung bremsen',`Fitness +${nf1.format(r4)} pro Woche über 4 Wochen – sehr schnell.`,'Nächste Woche eine Einheit kürzen oder eine Entlastungswoche einschieben, sonst droht ein Leistungsloch.'); }
+  // 4) Ausdauer: Puls-Drift
+  const decs=efData().filter(x=>x.dec!=null&&x.a.mov>=3600&&x.a.d>=since28).map(x=>x.dec);
+  if(decs.length>=2){ const ad=decs.reduce((a,b)=>a+b,0)/decs.length;
+    if(ad<=5) add(7,'✅','Gute Grundlagenausdauer',`Ø Puls-Drift ${nf1.format(ad)} % auf langen Fahrten (gut ≤ 5 %).`,'Die Ausdauer trägt – Fortschritt kommt jetzt vor allem über die harten Einheiten.');
+    if(ad>5) add(60,'❤️','Grundlagenausdauer ausbauen',`Ø Puls-Drift auf langen Fahrten ${nf1.format(ad)} % (gut ≤ 5 %).`,`1× pro Woche 2–3 Std. ganz locker bei ${W(.6)}–${W(.7)} W. Lieber langsamer und dafür länger.`); }
+  // 5) Erholung: Tage am Stück, Monotonie
+  const days=L.slice(-14).map(x=>x.tss>0); let run=0,mxRun=0; days.forEach(b=>{ run=b?run+1:0; mxRun=Math.max(mxRun,run); });
+  if(mxRun<7 && days.filter(Boolean).length>=4) add(6,'✅','Erholung passt',`Max. ${mxRun} Trainingstage am Stück in den letzten 2 Wochen.`,'Ruhetage weiter einhalten.');
+  if(mxRun>=7) add(70,'🛌','Ruhetage einplanen',`Du hast ${mxRun} Tage am Stück trainiert.`,'Mindestens 1–2 komplett freie Tage pro Woche – Fortschritt entsteht in der Erholung.');
+  // 6) Plan-Treue und Ziele
+  const ws=(P.weeks||[]).slice(-5,-1); let miss=0, fail=0; ws.forEach(w=>w.days.forEach(d=>{ if(d.miss) miss++; if(d.hit===false) fail++; }));
+  if(miss>=3) add(65,'🗓️','Plan an deinen Alltag anpassen',`In den letzten 4 Wochen wurden ${miss} Einheiten verpasst.`,'Unter „Plan → Woche selbst planen“ die Einheiten auf Tage legen, an denen du wirklich Zeit hast. Lieber 3 sichere als 4 wackelige Einheiten.');
+  if(fail>=2) add(70,'🎚️','Ziele zu hoch?',`${fail}× wurde das Watt-Ziel in den letzten 4 Wochen verfehlt.`,'Im Plan unten die Stufe um 1 senken, bis die Ziele wieder klappen – oder einen FTP-Test machen, damit die Watt stimmen.');
+  // 7) FTP-Test
+  const F=P.ftp||{}; const b20=B[1200];
+  if(F.below || !b20) add(50,'🧪','FTP-Test machen',`Deine FTP von ${fp} W ist gesetzt bzw. geschätzt – ohne echten Test ${b20?`(beste 20 min in 8 Wochen: ${b20.w} W)`:'(keine 20-min-Bestleistung in 8 Wochen)'}.`,'20 min so hart wie gleichmäßig möglich nach gutem Einfahren. FTP ≈ 95 % davon. Danach stimmen alle Watt-Vorgaben genau.');
+  // 8) Krafttraining
+  const gym=ACTS.filter(a=>GYM_TYPES.includes(a.type)&&a.d>=since28).length, planned=Object.values(schedFor(ymd(monday(new Date()))).s.x||{}).flat().some(x=>x.t==='gym');
+  if(!gym && !planned) add(45,'🏋️','Krafttraining ergänzen','In den letzten 4 Wochen kein Krafttraining.','1–2× pro Woche 30–45 min: Kniebeugen, Kreuzheben, Ausfallschritte, Rumpf. Stärkt Antritt und Sprint und beugt Rückenproblemen vor. Unter „Woche selbst planen“ als Gym eintragen.');
+  // 9) Pulsdaten
+  const r28=ACTS.filter(a=>a.g==='ride'&&a.d>=since28), withHr=r28.filter(a=>a.hr).length;
+  if(r28.length>=4 && withHr/r28.length<0.5) add(40,'⌚','Mit Pulsgurt fahren',`Nur ${withHr} von ${r28.length} Fahrten haben Pulsdaten.`,'Mit Puls kann die App Ermüdung und Ausdauer viel genauer bewerten. Fehlende Werte kannst du in der Fahrt unter „Puls nachtragen“ eintragen.');
+  // 10) Lange Ausfahrt
+  const longR=r28.filter(a=>a.mov>=2.5*3600).length;
+  if(r28.length>=4 && !longR) add(45,'🛣️','Eine lange Ausfahrt pro Woche',`Keine Fahrt über 2,5 Std. in den letzten 4 Wochen.`,'Für lange Anstiege und Rennen zählt Ausdauer: 1× pro Woche 2,5–3,5 Std. mit Verpflegung (alle 45 min eine Banane).');
+  S0.sort((a,b)=>b.pri-a.pri);
+  const top=S0.filter(x=>x.pri>10).slice(0,6), ok=S0.filter(x=>x.pri<=10);
+  const list=[...top, ...ok.slice(0, Math.max(0, 4-top.length))];
+  return `<section class="card"><h2>So verbesserst du dein Training <small>aus deinen Daten</small></h2>
+    ${list.map(x=>`<div class="sugg"><span class="si">${x.ic}</span><div><b>${esc(x.t)}</b><p class="muted">${esc(x.why)}</p><p>${esc(x.todo)}</p></div></div>`).join('')||'<div class="muted">Alles im grünen Bereich – weiter so.</div>'}
+  </section>`;
+}
+function viewForm(){
+  const c=planCtx(); if(!c) return '<div class="empty">Form und Erholung werden beim nächsten Abruf berechnet.</div>';
+  return readyHero(c)+recoveryCard(c)+readinessCard(c)+formChart(c)+loadMetrics(c)+effCard()+suggestions(c)+perfCards(c);
+}
+function perfCards(c){
+  const {P,fp}=c; let html='';
+  // Leistungswerte
+  const F=P.ftp, V0=P.vo2; const V = V0 ? {...V0, value: Math.round((10.8*V0.p5/curWeight()+7)*10)/10} : null;
+  html+=wkgCard();
+  const spark=(h,fmt)=>{ if(!h||h.length<2) return ''; const v=h.map(x=>x.v), mx=Math.max(...v), mn=Math.min(...v); const W=140,H=34; const pts=v.map((y,i)=>`${(i/(v.length-1)*W).toFixed(1)},${(H-3-(mx===mn?.5:(y-mn)/(mx-mn))*(H-6)).toFixed(1)}`).join(' ');
+    return `<svg viewBox="0 0 ${W} ${H}" style="width:140px;height:34px"><polyline points="${pts}" fill="none" stroke="#12372a" stroke-width="2"/></svg>`; };
+  html+=`<section class="card"><h2>Leistungswerte</h2>
+    <div class="rec"><div class="l"><b>FTP (Trainingswert)</b><span>Basis für alle Wattangaben · Plan-Start ${P.weeks[0].ftp} W, steigt wöchentlich, wenn Puls und Leistung passen</span></div><div class="v">${P.ftp_plan} W</div></div>
+    <div class="rec" ${F.act?`data-a="${F.act}"`:''}><div class="l"><b>FTP aus deinen Runden</b><span>${esc(F.src)}${F.date?' · '+dateTxt(new Date(F.date+'T12:00')):''}${F.below?` · ohne Maximaltest nur eine Untergrenze, deshalb gilt mindestens der Planwert ${F.pdf} W`:''}</span></div><div class="v">${F.data||F.value} W</div></div>
+    ${V?`<div class="rec" ${V.act?`data-a="${V.act}"`:''}><div class="l"><b>VO2max (Schätzung)</b><span>aus bester 5-min-Leistung ${V.p5} W der letzten 60 Tage bei ${String(curWeight()).replace('.',',')} kg · ml/kg/min</span>${V.hist&&V.hist.length>1?`<div style="margin-top:6px">${spark(V.hist)}</div><span>Verlauf je Monat</span>`:''}</div><div class="v">${String(V.value).replace('.',',')}</div></div>`:''}
+    ${P.hrmax?`<div class="rec"><div class="l"><b>Höchster Puls</b><span>gemessen in den letzten 12 Monaten</span></div><div class="v">${P.hrmax}</div></div>`:''}
+    <div class="muted" style="font-size:12px;margin-top:6px">VO2max ≈ 10,8 × 5-min-Watt ÷ kg + 7 (ACSM-Formel). Ohne echten 5-min-Maximaltest ist es eine Untergrenze.</div></section>`;
+  html+=`<section class="card"><h2>Leistungszonen <small>aus Plan-FTP ${fp} W</small></h2><table class="ztab">${P.zones.map(z=>`<tr><td><i style="background:${zoneColor((z.lo+(z.hi||z.lo*1.1))/2,fp)}"></i>${z.n}</td><td>${z.hi?`${z.lo}–${z.hi} W`:`> ${z.lo} W`}</td></tr>`).join('')}</table></section>`;
+  if(P.hrzones) html+=`<section class="card"><h2>Pulszonen <small>aus HFmax ${P.hrmax}</small></h2><table class="ztab">${P.hrzones.map(z=>`<tr><td>${z.n}</td><td>${z.lo}–${z.hi} bpm</td></tr>`).join('')}</table></section>`;
+  return html;
+}
+
 // ---------- Menü ----------
 function openMenu(){
   const d=document.createElement('div'); d.className='menu';
   d.innerHTML=`<div class="panel"><div style="font-weight:700;font-size:17px;margin:2px 4px 6px">Sport Cockpit</div>
-    <div class="muted" style="font-size:13px;margin:0 4px 8px">Daten Stand ${stand()} · wird beim Öffnen der App frisch von Strava geholt (dauert ca. 1 Min.), sonst etwa stündlich. Zum Aktualisieren auch oben nach unten ziehen.</div>
+    <div class="muted" style="font-size:13px;margin:0 4px 8px">Daten Stand ${stand()} · wird beim Öffnen der App frisch von Strava geholt (dauert ca. 1 Min.), sonst etwa stündlich. Zum Aktualisieren oben nach unten ziehen. Limit: höchstens 40 Aktualisierungen am Tag.</div>
     <button class="it" id="mReload">Jetzt neu laden</button>
     <button class="it" id="mGoal">Wochenziel ändern</button>
     <button class="it" id="mPlan">Woche selbst planen</button>
@@ -1469,7 +1649,15 @@ async function headSha(){ const r=await gh('/commits/daten'); if(r.status===404)
 async function requestSync(manual){
   if(!DATA||!DATA.write||!DATA.write.token||SYNC.busy) return;
   const age=Date.now()-new Date(DATA.generated||0), last=+LS.get('sc.lastsync')||0;
-  if(!manual && (age<5*60e3 || Date.now()-last<3*60e3)) return;
+  // Limits: automatisch höchstens alle 10 Min. und 24× am Tag, insgesamt (mit Herunterziehen) 40× am Tag, mind. 1 Min. Abstand
+  const day=ymd(new Date()); let cnt={}; try{ cnt=JSON.parse(LS.get('sc.synccnt')||'{}'); }catch(e){}
+  if(cnt.d!==day) cnt={d:day,auto:0,all:0};
+  if(!manual && (age<10*60e3 || Date.now()-last<10*60e3 || cnt.auto>=24 || cnt.all>=40)) return;
+  if(manual){
+    if(Date.now()-last<60e3){ syncBar('Gerade erst aktualisiert ✓',true); setTimeout(()=>syncBar(null),1800); return; }
+    if(cnt.all>=40){ toast('Tageslimit für Aktualisierungen erreicht (40). Die Daten kommen trotzdem automatisch etwa stündlich.'); return; }
+  }
+  cnt.all++; if(!manual) cnt.auto++; LS.set('sc.synccnt',JSON.stringify(cnt));
   SYNC.busy=true; const pw=LS.get('sc.pw');
   try{
     syncBar('Hole neue Daten von Strava …');

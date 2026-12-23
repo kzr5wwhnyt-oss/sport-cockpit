@@ -34,6 +34,8 @@ EINGABEN = "data/eingaben.enc"          # Eingaben aus der App (Gewicht, nachget
 STATE = "data/state.enc"
 API = "https://www.strava.com/api/v3"
 LIMIT_15, LIMIT_DAY = 90, 950            # Vorgabe 100 / 1000, mit Sicherheitsabstand
+APP_RUNS_DAY = 60                         # höchstens so viele von der App ausgelöste Strava-Abrufe pro Tag
+APP_MIN_GAP = 60                          # Sekunden Mindestabstand zwischen zwei Strava-Abrufen
 DETAIL_V = 2                             # Version der Detail-Daten (2 = mit Rundenwatt)
 STREAM_DAYS = 3650                       # Leistungskurven für alle Fahrten mit Wattmessung (neueste zuerst)
 RIDE_TYPES = training.RIDE_TYPES
@@ -87,9 +89,12 @@ class Strava:
             c["win"], c["n_win"] = self.win, 0
         state["calls"] = c
         self.token = None
+        self.blocked = False
 
     @property
     def left(self):
+        if getattr(self, "blocked", False):
+            return 0
         c = self.state["calls"]
         return max(0, min(LIMIT_15 - c["n_win"], LIMIT_DAY - c["n_day"]))
 
@@ -187,7 +192,23 @@ def main():
     athlete = alt.get("athlete", {})
     sv = Strava(state)
 
-    for rt in [state.get("refresh_token"), zugang["refresh_token"]]:
+    # Schutz vor zu vielen Abrufen aus der App (Öffnen / Herunterziehen / Eingaben)
+    now_ts = datetime.now(timezone.utc).timestamp()
+    today0 = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    ar = state.get("app_runs") or {}
+    if ar.get("day") != today0:
+        ar = {"day": today0, "n": 0}
+    if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
+        if ar["n"] >= APP_RUNS_DAY or now_ts - state.get("last_fetch", 0) < APP_MIN_GAP:
+            sv.blocked = True
+            print(f"Strava-Abruf übersprungen (App-Limit {ar['n']}/{APP_RUNS_DAY} heute oder letzter Abruf < {APP_MIN_GAP} s) – nur Plan neu berechnet.")
+        else:
+            ar["n"] += 1
+    state["app_runs"] = ar
+    if not sv.blocked:
+        state["last_fetch"] = now_ts
+
+    for rt in ([] if sv.blocked else [state.get("refresh_token"), zugang["refresh_token"]]):
         if not rt:
             continue
         try:
@@ -198,7 +219,7 @@ def main():
             break
         except urllib.error.HTTPError:
             continue
-    if not sv.token:
+    if not sv.token and not sv.blocked:
         print("::error::Strava-Anmeldung fehlgeschlagen. Verbindung bitte neu einrichten (strava_verbinden.py).")
         sys.exit(1)
 
@@ -232,7 +253,8 @@ def main():
                 byid[a["id"]] = a
             activities = list(byid.values())
     except Budget:
-        print("::warning::Abruf-Budget erreicht – weiter beim nächsten Lauf.")
+        if not sv.blocked:
+            print("::warning::Abruf-Budget erreicht – weiter beim nächsten Lauf.")
 
     ids = {a["id"] for a in activities}
     details = {k: v for k, v in details.items() if int(k) in ids}
