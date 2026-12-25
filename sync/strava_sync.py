@@ -311,7 +311,7 @@ def main():
 
     # 5) Trainingsplan & Kennzahlen
     today = datetime.now(BERLIN).date()
-    plan = training.build_plan(activities, details, athlete, today, ein.get("plan"))
+    plan = training.build_plan(activities, details, athlete, today, ein.get("plan"), ein.get("done"))
 
     payload = {"athlete": athlete, "activities": activities, "details": details, "plan": plan, "eingaben": ein}
     if os.environ.get("EINGABE_TOKEN"):

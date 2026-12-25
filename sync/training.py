@@ -231,10 +231,10 @@ def tss_of(a, det, ftp, lthr):
     return dur / 3600 * 45
 
 
-def load_series(acts, details, ftp, lthr, today):
-    if not acts:
+def load_series(acts, details, ftp, lthr, today, extra=None):
+    if not acts and not extra:
         return [], {}
-    daily = {}
+    daily = dict(extra or {})
     tss_by = {}
     for a in acts:
         t = tss_of(a, details.get(str(a["id"])), ftp, lthr)
@@ -479,7 +479,38 @@ def initial_level(acts, details, ftp, today):
     return lv, round(best)
 
 
-def build_plan(acts, details, athlete, today=None, plan_cfg=None):
+GYM_TYPES = ("WeightTraining", "Workout", "Crossfit", "Yoga", "Pilates", "HighIntensityIntervalTraining")
+RUN_TYPES = ("Run", "TrailRun", "VirtualRun")
+
+
+def clean_marks(marks, acts, today):
+    """Selbst als erledigt markierte Einheiten: {datum: {r: 1|0, rt: tss, gym: tss, run: tss}}.
+    Zählt nur, wenn an dem Tag keine passende Strava-Aktivität existiert (sonst doppelt)."""
+    out, extra = {}, {}
+    if not isinstance(marks, dict):
+        return out, extra
+    for k, m in marks.items():
+        try:
+            d = date.fromisoformat(str(k)[:10])
+        except ValueError:
+            continue
+        if d > today or not isinstance(m, dict):
+            continue
+        day_acts = [a for a in acts if _d(a["start"]).date() == d]
+        o = {}
+        if m.get("r") in (0, 1) and not any(a["type"] in RIDE_TYPES for a in day_acts):
+            o["r"] = m["r"]
+            o["rt"] = max(0, min(400, float(m.get("rt") or 0)))
+        for t, ty in (("gym", GYM_TYPES), ("run", RUN_TYPES)):
+            if m.get(t) and not any(a["type"] in ty for a in day_acts):
+                o[t] = max(0, min(300, float(m[t] or 0)))
+        if o:
+            out[d] = o
+            extra[d] = o.get("rt", 0) + o.get("gym", 0) + o.get("run", 0)
+    return out, extra
+
+
+def build_plan(acts, details, athlete, today=None, plan_cfg=None, marks=None):
     today = today or date.today()
     acts = sorted(acts, key=lambda a: a.get("start") or "")
     weight = float(athlete.get("weight") or 0) or PDF_WEIGHT
@@ -487,7 +518,8 @@ def build_plan(acts, details, athlete, today=None, plan_cfg=None):
     ftpi = estimate_ftp(acts, details, today, hrmax)
     ftp = ftpi["value"]
     lthr = round(hrmax * 0.9) if hrmax else None
-    ser, tss_by = load_series(acts, details, ftp, lthr, today)
+    marks, mark_tss = clean_marks(marks, acts, today)
+    ser, tss_by = load_series(acts, details, ftp, lthr, today, mark_tss)
     tsb_on = {s["d"]: s["tsb"] for s in ser}
     vo2 = estimate_vo2(acts, details, weight, today)
 
@@ -540,6 +572,10 @@ def build_plan(acts, details, athlete, today=None, plan_cfg=None):
                     else:
                         hit, txt = evaluate(u, a, details.get(str(a["id"])), ftp_w, sess[u])
                     entry.update({"act": a["id"], "hit": hit, "txt": txt, "tss": tss_by.get(a["id"])})
+                elif "r" in marks.get(dday, {}):
+                    r = marks[dday]["r"]
+                    entry.update({"man": 1, "hit": bool(r), "tss": round(marks[dday]["rt"]),
+                                  "txt": "selbst als erledigt markiert" + ("" if r else " – Ziel knapp verfehlt")})
                 elif dday < today and u != "U0" and not (cu and not entry["main"]):
                     entry["miss"] = True
             else:
@@ -556,14 +592,14 @@ def build_plan(acts, details, athlete, today=None, plan_cfg=None):
         if wk == cur_mon:
             break
         # --- Woche auswerten -> nächste Woche
-        done = [d for d in days if d.get("act") and (d.get("unit") in MAIN_UNITS or d.get("main"))]
+        done = [d for d in days if (d.get("act") or d.get("man")) and (d.get("unit") in MAIN_UNITS or d.get("main"))]
         planned = [u for u in sched.values() if is_main(u, ftp_w)]
         need = len(planned) if len(planned) <= 2 else len(planned) - 1   # eine Einheit darf ausfallen
         enough = len(planned) >= 2 and len(done) >= need
         inter = [d for d in done if (d["unit"] in ("U1", "U3") or d.get("hard")) and d.get("hit") is not None]
         inter_ok = all(d["hit"] for d in inter) and len(inter) >= 1
         ga = [d for d in done if d["unit"] == "U2"]
-        decs = [((details.get(str(d["act"])) or {}).get("pw") or {}).get("dec") for d in ga]
+        decs = [((details.get(str(d.get("act"))) or {}).get("pw") or {}).get("dec") for d in ga]
         decs = [x for x in decs if x is not None]
         tsb_end = tsb_on.get((wk + timedelta(days=6)).isoformat())
         # Effizienz (Leistung pro Herzschlag) ggü. den 4 Wochen davor
@@ -580,7 +616,9 @@ def build_plan(acts, details, athlete, today=None, plan_cfg=None):
             return sum(v) / len(v) if v else None
         ef_now, ef_before = ef_avg(wk, wk + timedelta(days=7)), ef_avg(wk - timedelta(days=28), wk)
         ef_change = (ef_now / ef_before - 1) * 100 if ef_now and ef_before else None
+        nman = sum(1 for d in done if d.get("man"))
         reasons = [f"Woche {w['n']}: {len(done)} von {len(planned)} Einheiten gefahren"
+                   + (f" ({nman} davon selbst als erledigt markiert)" if nman else "")
                    + (" (Woche selbst geplant)." if custom else ".")]
         xt = [a for a in acts if wk <= _d(a["start"]).date() < wk + timedelta(days=7) and a["type"] not in RIDE_TYPES
               and (a.get("mov") or 0) >= 600]
@@ -606,14 +644,14 @@ def build_plan(acts, details, athlete, today=None, plan_cfg=None):
         work_hr = []
         for d in done:
             if d["unit"] == "U1" or (d["unit"] == "C" and d.get("hard")):
-                for l in (details.get(str(d["act"])) or {}).get("laps") or []:
+                for l in (details.get(str(d.get("act"))) or {}).get("laps") or []:
                     if l.get("w") and l.get("hr") and l["w"] >= 0.88 * ftp_w and (l.get("t") or 0) >= 300:
                         work_hr.append(l["hr"])
         hr_src = "Puls in den Schwellen-Blöcken"
         if not work_hr:   # kein Rundenpuls: Max-Puls der Schwellen-Einheit (auch nachgetragen)
             byid = {a["id"]: a for a in acts}
             for d in done:
-                a = byid.get(d["act"]) or {}
+                a = byid.get(d.get("act")) or {}
                 if (d["unit"] == "U1" or (d["unit"] == "C" and d.get("hard"))) and a.get("hrmax"):
                     work_hr.append(a["hrmax"])
                     hr_src = "Max-Puls der Schwellen-Einheit" + (" (nachgetragen)" if a.get("hr_man") else "")

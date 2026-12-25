@@ -157,6 +157,9 @@ table.splits .sb{height:8px;border-radius:4px;background:var(--run)}
 .nutri{background:var(--soft);border-radius:12px;padding:10px 12px;margin-top:12px;font-size:13px}
 .nutri b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:3px}
 .status{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;margin-top:8px}
+.mkbtn{margin-top:10px} .mkmini{font-size:12px;font-weight:700;color:var(--accent,#12372a);text-decoration:underline} .rec[data-mk]{cursor:pointer}
+.mkgrid{display:grid;gap:8px} .mkopt{display:block;width:100%;text-align:left;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line,#e4e2dc);background:#fff;font-weight:600;font-size:15px}
+.mkopt.on{border-color:#15181d;background:var(--soft)} .mkopt.on.ok{border-color:var(--up);background:#e3f3e9;color:var(--up)} .mkopt.on.no{border-color:var(--down);background:#f8e6e1;color:var(--down)}
 .status.ok{background:#e3f3e9;color:var(--up)} .status.no{background:#f8e6e1;color:var(--down)} .status.open{background:var(--soft);color:var(--muted)} .status.rest{background:#e8eefc;color:#2f4fa8}
 .wkrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line);width:100%;text-align:left}
 .wkrow:first-of-type{border-top:0}
@@ -385,7 +388,7 @@ async function saveEingabe(mut, okMsg){
 async function retryPending(){
   if(!LS.get('sc.eing.pending') || !DATA || !DATA.write) return;
   const local=EING();
-  try{ const merged=await pushEingaben(remote=>{ if(local.weight){remote.weight=local.weight; remote.weight_t=local.weight_t;} remote.hr=Object.assign(remote.hr||{}, local.hr||{}); if(local.plan&&(!remote.plan||(local.plan.t||'')>(remote.plan.t||''))) remote.plan=local.plan; });
+  try{ const merged=await pushEingaben(remote=>{ if(local.weight){remote.weight=local.weight; remote.weight_t=local.weight_t;} remote.hr=Object.assign(remote.hr||{}, local.hr||{}); if(local.plan&&(!remote.plan||(local.plan.t||'')>(remote.plan.t||''))) remote.plan=local.plan; mergeMarks(remote,local); });
        LS.set('sc.eing',JSON.stringify(merged)); LS.del('sc.eing.pending'); }catch(e){}
 }
 function setWeight(){
@@ -497,9 +500,12 @@ function stand(){ if(!DATA.generated) return '–'; const g=new Date(DATA.genera
   if(m<60) return `vor ${Math.max(1,m)} Min.`; if(m<60*24) return `vor ${Math.round(m/60)} Std.`; return `${g.getDate()}.${g.getMonth()+1}. ${pad(g.getHours())}:${pad(g.getMinutes())}`; }
 
 document.addEventListener('click', e => {
-  const t=e.target.closest('[data-frange],[data-peoff],[data-pesave],[data-pereset],#planEdit,[data-pfm],[data-tab],[data-f],[data-a],[data-y],[data-lv],[data-hrsave],#menuBtn,#moreBtn,#goalBtn,[data-close],#heatBtn,#wBtn');
+  const t=e.target.closest('[data-mk],[data-mkr],[data-mkx],[data-frange],[data-peoff],[data-pesave],[data-pereset],#planEdit,[data-pfm],[data-tab],[data-f],[data-a],[data-y],[data-lv],[data-hrsave],#menuBtn,#moreBtn,#goalBtn,[data-close],#heatBtn,#wBtn');
   if(!t) return;
-  if(t.dataset.frange){ LS.set('sc.frange',t.dataset.frange); const y=scrollY; render(); scrollTo(0,y); }
+  if(t.dataset.mk!==undefined && !t.dataset.a){ openMark(+t.dataset.mk); }
+  else if(t.dataset.mkr){ setMark(t.dataset.mkr); }
+  else if(t.dataset.mkx){ setMark(t.dataset.mkx); }
+  else if(t.dataset.frange){ LS.set('sc.frange',t.dataset.frange); const y=scrollY; render(); scrollTo(0,y); }
   else if(t.dataset.peoff){ const ws=ymd(addDays(monday(new Date()),7*(+t.dataset.peoff))); const sc=schedFor(ws); PE={...PE,off:+t.dataset.peoff,ws,s:JSON.parse(JSON.stringify(sc.s)),custom:sc.custom,add:null}; renderPE(true); }
   else if(t.dataset.pesave!==undefined){ peSave(false); }
   else if(t.dataset.pereset!==undefined){ peSave(true); }
@@ -988,7 +994,7 @@ function planCtx(){
   const sameWeek = cur.start===thisMon;
   const sc=schedFor(thisMon);
   const sessOf=i=>{ const u=sc.s[String(i)]; if(u&&typeof u==='object') return customSession(u,P.ftp_plan); return u&&sess[u]?sess[u]:null; };
-  const dayOf=i=>sameWeek?dayEntry(cur.days[i],i,sc.s[String(i)],i<wd,P.ftp_plan):null;
+  const dayOf=i=>sameWeek?withMark(dayEntry(cur.days[i],i,sc.s[String(i)],i<wd,P.ftp_plan),addDays(monday(new Date()),i),sc.s[String(i)]):null;
   return {P,cur,off,lvl,deload,sess,wd,sameWeek,fp:P.ftp_plan,sched:sc,sessOf,dayOf};
 }
 function sessMin(se){ return Math.round(se.steps.reduce((t,x)=>t+x.min,0)); }
@@ -1018,7 +1024,7 @@ function stepList(se,fp){
 function dayStatus(e, isToday){
   if(!e) return ['plan','·'];
   if(e.rest) return e.extra ? ['ok','+'] : ['rest','R'];
-  if(e.act) return e.hit===true?['ok','✓']:e.hit===false?['no','!']:['ok','✓'];
+  if(e.act||e.man) return e.hit===true?['ok','✓']:e.hit===false?['no','!']:['ok','✓'];
   if(e.miss) return ['miss','✗'];
   return isToday?['now','●']:['plan','○'];
 }
@@ -1053,7 +1059,8 @@ function viewPlan(){
   if(se){
     let st='';
     if(e&&e.act){ st=`<button class="status ${e.hit===false?'no':'ok'}" data-a="${e.act}">${e.hit===false?'Gefahren – Ziel knapp verfehlt':'Erledigt ✓'}${e.txt?' · '+esc(e.txt):''}</button>`; }
-    else st=`<span class="status open">Geplant · ca. ${sessMin(se)} min</span>`;
+    else if(e&&e.man){ st=`<button class="status ${e.hit===false?'no':'ok'}" data-mk="${wd}">${e.hit===false?'Selbst markiert – Ziel knapp verfehlt':'Selbst als erledigt markiert ✓'} · ändern</button>`; }
+    else st=`<span class="status open">Geplant · ca. ${sessMin(se)} min</span><button class="btn mkbtn" data-mk="${wd}">✓ Als erledigt markieren</button>`;
     html+=`<section class="card sess"><h2>Heute · ${WDL[wd]} <small>Stufe ${lvl}${deload?' · Entlastungswoche':''}</small></h2>
       <h3>${esc(se.title)}</h3><div class="meta">${esc(se.focus)} · ${esc(se.mode)}</div>${st}
       <div class="prof">${profile(se,fp)}</div>${stepList(se,fp)}
@@ -1065,13 +1072,13 @@ function viewPlan(){
       <div class="nutri"><b>Ruhephase</b>${rc.rdy||'Locker bewegen, dehnen, viel trinken, gut schlafen.'}${wd===1?'<br>Heute: 15–20 min Mobility (Hüfte, Rücken, Waden).':''}${ex?'<br>Du bist heute trotzdem gefahren – das zählt als Zusatzbelastung.':''}</div></section>`;
   }
   const xsT=xList(c.sched.s,wd);
-  if(xsT.length) html+=`<section class="card"><h2>Außerdem heute</h2>${xsT.map(x=>`<div class="rec"><div class="l"><b>${XT[x.t].ic} ${XT[x.t].n}${x.t==='gym'&&x.f?' · '+XF[x.f]:''}</b><span>${x.min} min · ${XI[(x.i||2)-1]}${x.t==='gym'&&se&&wKind(c.sched.s[String(wd)],fp)==='hard'?' · erst Rad, dann Gym':''}</span></div><div class="v">${xDone(new Date(),x.t)?'✓':''}</div></div>`).join('')}</section>`;
+  if(xsT.length) html+=`<section class="card"><h2>Außerdem heute</h2>${xsT.map(x=>`<div class="rec" data-mk="${wd}"><div class="l"><b>${XT[x.t].ic} ${XT[x.t].n}${x.t==='gym'&&x.f?' · '+XF[x.f]:''}</b><span>${x.min} min · ${XI[(x.i||2)-1]}${x.t==='gym'&&se&&wKind(c.sched.s[String(wd)],fp)==='hard'?' · erst Rad, dann Gym':''}</span></div><div class="v">${xDone(new Date(),x.t)?'✓':'<span class="mkmini">Erledigt?</span>'}</div></div>`).join('')}</section>`;
   // Woche
   const rows=[0,1,2,3,4,5,6].map(i=>{ const d=c.dayOf(i)||{}; const s2=c.sessOf(i); const isT=sameWeek&&i===wd; let [cls,ic]=dayStatus(d,isT);
     { const xs0=xList(c.sched.s,i), dd0=addDays(monday(new Date()),i); if(!c.sessOf(i)&&xs0.length&&!d.extra){ const done=xs0.every(x=>xDone(dd0,x.t)); [cls,ic]= done?['ok','✓']:(dd0<new Date(new Date().toDateString())?['miss','✗']:(isT?['now','●']:['plan','○'])); } }
     const xs=xList(c.sched.s,i), dday=addDays(monday(new Date()),i);
-    const t=s2?s2.title:(xs.length?xs.map(x=>XT[x.t].n).join(' + ')+' (kein Rad)':'Ruhetag'); const sub=s2?(d.act?(d.txt||'gefahren'):d.miss?'verpasst':s2.goal):(d.extra?'trotzdem gefahren':d.rest||'');
-    return `<button class="wkrow ${isT?'today':''}" ${d.act||d.extra?`data-a="${d.act||d.extra}"`:''}><span class="dn">${WD[i]}</span><span class="tt"><b>${esc(t)}</b><span>${esc(sub)}</span>${xs.map(x=>`<span class="xline">${XT[x.t].ic} ${esc(xTxt(x))}${xDone(dday,x.t)?' ✓':''}</span>`).join('')}</span><span class="ic ${cls}">${ic}</span></button>`; }).join('');
+    const t=s2?s2.title:(xs.length?xs.map(x=>XT[x.t].n).join(' + ')+' (kein Rad)':'Ruhetag'); const sub=s2?(d.act?(d.txt||'gefahren'):d.man?(d.hit===false?'selbst markiert · Ziel knapp verfehlt':'selbst als erledigt markiert'):d.miss?'verpasst – antippen zum Abhaken':s2.goal):(d.extra?'trotzdem gefahren':d.rest||'');
+    return `<button class="wkrow ${isT?'today':''}" ${d.act||d.extra?`data-a="${d.act||d.extra}"`:(sameWeek&&i<=wd&&(s2||xs.length)?`data-mk="${i}"`:'')}><span class="dn">${WD[i]}</span><span class="tt"><b>${esc(t)}</b><span>${esc(sub)}</span>${xs.map(x=>`<span class="xline">${XT[x.t].ic} ${esc(xTxt(x))}${xDone(dday,x.t)?' ✓':''}</span>`).join('')}</span><span class="ic ${cls}">${ic}</span></button>`; }).join('');
   html+=`<section class="card"><h2>Woche ${cur.n} <small>${cur.kind==='deload'?'Entlastung':'Belastung'} · Stufe ${cur.level} · Plan-FTP ${cur.ftp} W</small></h2>${rows}
     <button class="btn ghost" id="planEdit">${ICON.plan}Woche selbst planen</button>${c.sched.custom?`<div class="muted" style="font-size:12px;text-align:center;margin-top:6px">${c.sched.custom==='week'?'Diese Woche selbst geplant':'Dein eigener Standard-Wochenplan'} ✓</div>`:''}</section>`;
   // Warum
@@ -1342,6 +1349,49 @@ document.addEventListener('click',e=>{
   else if(d.pbcancel!==undefined){ PB=null; renderPE(); }
 });
 
+// ---------- Selbst als erledigt markieren (z. B. Indoor ohne Strava-Upload, Gym ohne Uhr) ----------
+function marks(){ const l=EING().done||{}, r=(DATA.eingaben&&DATA.eingaben.done)||{}, o={...r};
+  Object.keys(l).forEach(k=>{ if(!o[k]||(l[k].t||'')>=(o[k].t||'')) o[k]=l[k]; }); return o; }
+function markOf(day){ const m=marks()[ymd(day)]; return m||null; }
+function mergeMarks(remote,local){ const L=local.done||{}; if(!Object.keys(L).length) return; remote.done=remote.done||{};
+  Object.keys(L).forEach(k=>{ const r=remote.done[k]; if(!r||(L[k].t||'')>=(r.t||'')) remote.done[k]=L[k]; }); }
+function rodeOn(day){ return ACTS.find(a=>a.g==='ride'&&ymd(a.d)===ymd(day)); }
+function withMark(e,day,unit){ if(!e||e.act||!unit) return e; const m=markOf(day);
+  if(m&&m.r!=null&&!rodeOn(day)) return {...e, man:1, miss:false, hit:m.r===1, txt:'selbst als erledigt markiert'};
+  if(m&&m.r==null&&e.man){ const o={...e}; ['man','hit','txt','tss'].forEach(k=>delete o[k]); if(ymd(day)<ymd(new Date())) o.miss=true; return o; }
+  return e; }
+let MK=null;
+function openMark(i){ MK={i}; renderMark(); }
+function renderMark(){
+  const c=planCtx(); if(!c||!MK) return; const i=MK.i, day=addDays(monday(new Date()),i), m=markOf(day)||{};
+  const se=c.sessOf(i), xs=xList(c.sched.s,i), act=rodeOn(day);
+  const sh=$('#sheet'), wasOpen=sh.classList.contains('open');
+  const opt=(k,v,lbl,on,cls)=>`<button class="mkopt ${on?'on':''} ${cls||''}" data-${k}="${i}:${v}">${lbl}</button>`;
+  let h='';
+  if(se){
+    h+=`<section class="card"><h2>🚴 ${esc(se.title)} <small>ca. ${sessMin(se)} min</small></h2>`;
+    if(act) h+=`<div class="muted">Von Strava erkannt ✓ – das wird automatisch ausgewertet.</div><button class="btn ghost" data-a="${act.id}">Fahrt ansehen</button>`;
+    else h+=`<div class="mkgrid">${opt('mkr','1','✓ Erledigt – Ziel geschafft',m.r===1,'ok')}${opt('mkr','0','Gefahren – Ziel knapp verfehlt',m.r===0,'no')}${opt('mkr','x','Nicht gemacht',m.r==null,'')}</div>`;
+    h+=`</section>`;
+  }
+  xs.forEach(x=>{ const real=ACTS.find(a=>(x.t==='gym'?GYM_TYPES:RUN_TYPES).includes(a.type)&&ymd(a.d)===ymd(day));
+    h+=`<section class="card"><h2>${XT[x.t].ic} ${esc(xTxt(x))}</h2>`+(real?`<div class="muted">Von Strava erkannt ✓</div>`:
+      `<div class="mkgrid two">${opt('mkx',x.t+':1','✓ Erledigt',m[x.t]!=null,'ok')}${opt('mkx',x.t+':x','Nicht gemacht',m[x.t]==null,'')}</div>`)+`</section>`; });
+  sh.innerHTML=`<div class="bar"><button class="iconbtn" data-close aria-label="Zurück">${ICON.back}</button><b>${WDL[i]}, ${dateTxt(day)}</b></div>
+  <div class="wrap">${h||'<div class="empty">Für diesen Tag ist nichts geplant.</div>'}
+    <div class="muted" style="font-size:12px;margin:4px 2px 0">Für Einheiten ohne Strava-Aufzeichnung, z. B. Indoor-Training, Gym oder Laufen ohne Uhr. Abgehakte Einheiten zählen für die Wochen-Auswertung am Montag (Steigerung) und fließen mit der geplanten Belastung in Form und Erholung ein. Lädt Strava später doch eine Aktivität hoch, gilt automatisch die echte.</div>
+    <div style="height:30px"></div></div>`;
+  if(!wasOpen){ lastScroll=scrollY; sh.scrollTop=0; sh.classList.add('open'); sh.setAttribute('aria-hidden','false'); history.pushState({d:1},''); }
+}
+function setMark(spec){
+  const c=planCtx(); if(!c) return; const p=spec.split(':'), i=+p[0], day=addDays(monday(new Date()),i), k=ymd(day);
+  const prev=markOf(day)||{}, n={...prev, t:new Date().toISOString()};
+  let msg;
+  if(p.length===2){ const se=c.sessOf(i); if(p[1]==='x'){ delete n.r; delete n.rt; msg='Zurückgesetzt'; } else { n.r=+p[1]; n.rt=Math.round(sessTss(se,c.fp)); msg=n.r?'Als erledigt markiert ✓':'Gespeichert – Ziel knapp verfehlt'; } }
+  else { const t=p[1], x=xList(c.sched.s,i).find(z=>z.t===t); if(p[2]==='x'){ delete n[t]; msg='Zurückgesetzt'; } else { n[t]=Math.round(x?xTss(x):45); msg=XT[t].n+' als erledigt markiert ✓'; } }
+  saveEingabe(ov=>{ ov.done=ov.done||{}; ov.done[k]=n; }, msg+' – Plan und Form werden in 2–3 Minuten neu berechnet.');
+  renderMark(); render();
+}
 // ---------- Gym & Laufen einplanen, Bereitschaft vorhersagen ----------
 const XT={gym:{n:'Gym',ic:'🏋️',tss:[30,45,60]},run:{n:'Laufen',ic:'🏃',tss:[50,70,90]}};
 const XI=['leicht','mittel','hart'], XF={full:'Ganzkörper',legs:'Beine',upper:'Oberkörper'};
@@ -1350,7 +1400,7 @@ function xList(s,i){ return ((s&&s.x)||{})[String(i)]||[]; }
 function xTxt(x){ return `${XT[x.t].n} ${x.min} min · ${XI[(x.i||2)-1]}${x.t==='gym'&&x.f?' · '+XF[x.f]:''}`; }
 function xTss(x){ return x.min/60*XT[x.t].tss[(x.i||2)-1]; }
 function sessTss(se,fp){ if(!se) return 0; const t=se.steps.reduce((t,x)=>t+x.min/60*Math.pow(((x.lo+x.hi)/2)/fp,2)*100,0); return se.unit==='U4'?t*1.15:t; }
-function xDone(day,t){ const ty=t==='gym'?GYM_TYPES:RUN_TYPES; return ACTS.find(a=>ty.includes(a.type)&&ymd(a.d)===ymd(day)); }
+function xDone(day,t){ const ty=t==='gym'?GYM_TYPES:RUN_TYPES; const m=markOf(day); return ACTS.find(a=>ty.includes(a.type)&&ymd(a.d)===ymd(day)) || (m&&m[t]!=null); }
 // Form (TSB) vor jedem Tag: Vergangenheit aus echten Daten, Zukunft aus Planung (Rad + Gym + Laufen)
 function forecast(c, overrides){
   const P=c.P, L=P.load||[]; if(!L.length) return null;
@@ -1362,7 +1412,7 @@ function forecast(c, overrides){
   const planT=(ws,i,day)=>{ const s=schedOf(ws), u=s[String(i)]; let t=0, parts=[];
     const se = u&&typeof u==='object' ? customSession(u,c.fp) : (u&&US[u]?US[u]:null);
     const isT=ymd(day)===today;
-    const rodeToday=isT && ACTS.some(a=>a.g==='ride'&&ymd(a.d)===today);
+    const rodeToday=isT && (ACTS.some(a=>a.g==='ride'&&ymd(a.d)===today) || ((markOf(day)||{}).r!=null));
     if(se && !rodeToday){ t+=sessTss(se,c.fp); }
     xList(s,i).forEach(x=>{ if(!(isT&&xDone(day,x.t))) t+=xTss(x); });
     return {t,se,u,x:xList(s,i)}; };
