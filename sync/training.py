@@ -257,6 +257,7 @@ def load_series(acts, details, ftp, lthr, today, extra=None):
 # ---------------------------------------------------------------- Einheiten
 
 
+WDN = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"]
 DAY_UNIT = {0: "U1", 2: "U2", 4: "U3", 5: "U4"}      # Mo, Mi, Fr, Sa (Vorschlag aus dem PDF)
 MAIN_UNITS = ("U1", "U2", "U3", "U4")                 # zählen für die Wochenauswertung
 ALL_UNITS = ("U0",) + MAIN_UNITS                      # U0 = locker rollen (zählt nicht)
@@ -398,7 +399,7 @@ def custom_is_recovery(w, ftp):
     return bool(parts) and max(x for _, x, _ in parts) < 0.6 * ftp and custom_total(w, ftp) <= 75 * 60
 
 
-def evaluate_custom(w, a, det, ftp):
+def evaluate_custom(w, a, det, ftp, tol=0.98):
     pw = (det or {}).get("pw") or {}
     mins = (a.get("mov") or 0) / 60
     key = custom_key(w, ftp)
@@ -412,7 +413,7 @@ def evaluate_custom(w, a, det, ftp):
         if val is None:
             return None, "keine Leistungsdaten"
         lab = f"{round(dur / 60)}-min" if dur >= 60 else f"{dur}-s"
-        return val >= round(watt) * 0.98, f"{lab}-Leistung {val} W (Ziel {round(watt)} W, 2 % Toleranz)"
+        return val >= round(watt) * tol, f"{lab}-Leistung {val} W (Ziel {round(watt)} W, {round((1 - tol) * 100)} % Toleranz)"
     tot = custom_total(w, ftp) / 60
     return mins >= tot * 0.9, f"{round(mins)} min von {round(tot)}"
 
@@ -428,7 +429,7 @@ def is_hard(u, ftp):
 # ---------------------------------------------------------------- Bewertung
 
 
-def evaluate(unit, a, det, ftp, sess):
+def evaluate(unit, a, det, ftp, sess, tol=0.98, drift=6):
     """Prüft eine gefahrene Einheit gegen das Ziel. -> (hit: bool|None, Text)"""
     pw = (det or {}).get("pw") or {}
     mins = (a.get("mov") or 0) / 60
@@ -441,12 +442,12 @@ def evaluate(unit, a, det, ftp, sess):
             val = max(laps) if laps else None
         if val is None:
             return None, "keine Leistungsdaten"
-        return val >= w * 0.98, f"{round(dur/60)}-min-Leistung {val} W (Ziel {w} W, 2 % Toleranz)"
+        return val >= w * tol, f"{round(dur/60)}-min-Leistung {val} W (Ziel {w} W, {round((1 - tol) * 100)} % Toleranz)"
     if unit == "U3":
         v5 = (pw.get("mmp") or {}).get("300")
         if v5 is None:
             return None, "keine Leistungsdaten"
-        return v5 >= sess["target"]["w"] * 0.98, f"5-min-Leistung {v5} W (Ziel {sess['target']['w']} W, 2 % Toleranz)"
+        return v5 >= sess["target"]["w"] * tol, f"5-min-Leistung {v5} W (Ziel {sess['target']['w']} W, {round((1 - tol) * 100)} % Toleranz)"
     if unit == "U0":
         return None, f"{round(mins)} min locker"
     if unit == "U2":
@@ -455,7 +456,7 @@ def evaluate(unit, a, det, ftp, sess):
         txt = f"{round(mins)} min von {sess['target']['min']}"
         if dec is not None:
             txt += f" · Puls-Drift {str(dec).replace('.', ',')} %"
-            ok = ok and dec <= 6
+            ok = ok and dec <= drift
         return ok, txt
     ok = mins >= sess["target"]["min"] * 0.9
     return ok, f"{round(mins)} min von {sess['target']['min']}"
@@ -508,6 +509,46 @@ def clean_marks(marks, acts, today):
             out[d] = o
             extra[d] = o.get("rt", 0) + o.get("gym", 0) + o.get("run", 0)
     return out, extra
+
+
+def sched_x(wk, cfg):
+    """Geplantes Gym/Laufen einer Woche {Wochentag: [extras]}."""
+    cfg = cfg or {}
+    key = wk.isoformat()
+    m = None
+    if key in (cfg.get("weeks") or {}):
+        m = cfg["weeks"][key]
+    else:
+        defs = sorted([d for d in (cfg.get("defaults") or []) if (d.get("from") or "") <= key], key=lambda d: d["from"])
+        m = defs[-1].get("s") if defs else None
+    x = (m or {}).get("x") or {}
+    return {int(k): v for k, v in x.items() if str(k).isdigit() and isinstance(v, list)}
+
+
+XN = {"gym": "Gym", "run": "Laufen"}
+
+
+def pre_strain(dday, acts, tss_by, marks, cfg):
+    """Vorbelastung durch Gym/Laufen am Vortag -> (Belastung, Text) oder (0, None)."""
+    prev = dday - timedelta(days=1)
+    items = {}
+    for a in acts:
+        if _d(a["start"]).date() == prev and a["type"] not in RIDE_TYPES and (a.get("mov") or 0) >= 600:
+            t = "run" if a["type"] in RUN_TYPES else "gym"
+            items[t] = items.get(t, 0) + tss_by.get(a["id"], 0)
+    m = marks.get(prev, {})
+    for t in ("gym", "run"):
+        if m.get(t) and t not in items:
+            items[t] = m[t]
+    if not items:
+        return 0, None
+    xs = sched_x(_monday(prev), cfg).get(prev.weekday(), [])
+    legs = any(x.get("t") == "gym" and (x.get("f") == "legs" or (x.get("i") == 3 and x.get("f") != "upper")) for x in xs)
+    tot = sum(items.values())
+    if tot < 35 and not legs and "run" not in items:
+        return 0, None
+    parts = [XN[t] + (" (Beine)" if t == "gym" and legs else "") for t in items]
+    return tot + (20 if legs else 0), " + ".join(parts) + " am Vortag"
 
 
 def build_plan(acts, details, athlete, today=None, plan_cfg=None, marks=None):
@@ -564,13 +605,19 @@ def build_plan(acts, details, athlete, today=None, plan_cfg=None, marks=None):
                 if not cand and u != "U0" and not (cu and not entry.get("main")):   # an einem Ruhetag nachgeholt?
                     cand = [a for a in wacts if _d(a["start"]).weekday() not in sched and a["id"] not in used
                             and abs((_d(a["start"]).date() - dday).days) <= 1]
+                pst, ptxt = pre_strain(dday, acts, tss_by, marks, plan_cfg)
+                if ptxt:
+                    entry["pre"] = ptxt
+                tol, drift = (0.95, 8) if ptxt else (0.98, 6)
                 if cand:
                     a = max(cand, key=lambda x: x.get("mov") or 0)
                     used.add(a["id"])
                     if cu:
-                        hit, txt = evaluate_custom(cu, a, details.get(str(a["id"])), ftp_w)
+                        hit, txt = evaluate_custom(cu, a, details.get(str(a["id"])), ftp_w, tol)
                     else:
-                        hit, txt = evaluate(u, a, details.get(str(a["id"])), ftp_w, sess[u])
+                        hit, txt = evaluate(u, a, details.get(str(a["id"])), ftp_w, sess[u], tol, drift)
+                    if ptxt:
+                        txt += f" – nach {ptxt.replace(' am Vortag', '')} am Vortag milder bewertet"
                     entry.update({"act": a["id"], "hit": hit, "txt": txt, "tss": tss_by.get(a["id"])})
                 elif "r" in marks.get(dday, {}):
                     r = marks[dday]["r"]
@@ -599,8 +646,10 @@ def build_plan(acts, details, athlete, today=None, plan_cfg=None, marks=None):
         inter = [d for d in done if (d["unit"] in ("U1", "U3") or d.get("hard")) and d.get("hit") is not None]
         inter_ok = all(d["hit"] for d in inter) and len(inter) >= 1
         ga = [d for d in done if d["unit"] == "U2"]
-        decs = [((details.get(str(d.get("act"))) or {}).get("pw") or {}).get("dec") for d in ga]
-        decs = [x for x in decs if x is not None]
+        dlim = [(((details.get(str(d.get("act"))) or {}).get("pw") or {}).get("dec"), 8 if d.get("pre") else 6) for d in ga]
+        dlim = [x for x in dlim if x[0] is not None]
+        decs = [x[0] for x in dlim]
+        drift_ok = all(x <= l for x, l in dlim)
         tsb_end = tsb_on.get((wk + timedelta(days=6)).isoformat())
         # Effizienz (Leistung pro Herzschlag) ggü. den 4 Wochen davor
         def ef_of(a):
@@ -633,8 +682,13 @@ def build_plan(acts, details, athlete, today=None, plan_cfg=None, marks=None):
             reasons.append("Keine Schwelle oder VO2max geplant – ohne harte Einheit wird nicht gesteigert.")
         for d in inter:
             reasons.append(("✓ " if d["hit"] else "✗ ") + ("Schwelle: " if d["unit"] == "U1" else "VO2max: " if d["unit"] == "U3" else f"Workout „{d.get('name')}“: ") + d["txt"])
-        if decs:
-            reasons.append(("✓ " if max(decs) <= 6 else "✗ ") + f"Grundlage: Puls-Drift {str(max(decs)).replace('.', ',')} % (gut ≤ 6 %)")
+        if dlim:
+            x, l = max(dlim, key=lambda z: z[0] - z[1])
+            reasons.append(("✓ " if drift_ok else "✗ ") + f"Grundlage: Puls-Drift {str(x).replace('.', ',')} % (gut ≤ {l} %"
+                           + (", mehr erlaubt wegen Vorbelastung)" if l > 6 else ")"))
+        for d in days:
+            if d.get("pre") and (d.get("act") or d.get("man")):
+                reasons.append(f"ℹ {WDN[d['wd']]}: {d['pre']} – die Einheit war vorbelastet und wurde milder bewertet.")
         if ef_change is not None:
             reasons.append(("✓ " if ef_change > -3 else "✗ ") + f"Leistung pro Herzschlag {'+' if ef_change >= 0 else '−'}{abs(ef_change):.1f}".replace(".", ",") + " % ggü. den 4 Wochen davor")
         if tsb_end is not None:
@@ -656,10 +710,12 @@ def build_plan(acts, details, athlete, today=None, plan_cfg=None, marks=None):
                     work_hr.append(a["hrmax"])
                     hr_src = "Max-Puls der Schwellen-Einheit" + (" (nachgetragen)" if a.get("hr_man") else "")
         hr_ok = None
+        hr_lim = 0.94 if any(d.get("pre") for d in done if d["unit"] == "U1" or (d["unit"] == "C" and d.get("hard"))) else 0.92
         if work_hr and hrmax:
-            hr_ok = max(work_hr) <= 0.92 * hrmax
+            hr_ok = max(work_hr) <= hr_lim * hrmax
             reasons.append(("✓ " if hr_ok else "✗ ") + f"{hr_src} max. {round(max(work_hr))} bpm "
-                           f"({round(max(work_hr) / hrmax * 100)} % HFmax, Grenze 92 %)")
+                           f"({round(max(work_hr) / hrmax * 100)} % HFmax, Grenze {round(hr_lim * 100)} %"
+                           + (" wegen Vorbelastung)" if hr_lim > 0.92 else ")"))
         if kind == "deload":
             streak, kind = 0, "load"
             decision = "resume"
@@ -669,13 +725,13 @@ def build_plan(acts, details, athlete, today=None, plan_cfg=None, marks=None):
             if fatigue:
                 kind, decision = "deload", "deload"
                 reasons.append("Ermüdungszeichen (Puls hoch bei gleicher Leistung oder Form sehr negativ) → Entlastungswoche.")
-            elif enough and inter_ok and (not decs or max(decs) <= 6) and hr_ok is False:
+            elif enough and inter_ok and drift_ok and hr_ok is False:
                 decision = "hold"
                 reasons.append(f"Ziele erreicht, aber der Puls war hoch → Stufe {lv} und Watt werden gehalten, bis es leichter fällt.")
                 if streak >= 3:
                     kind, decision = "deload", "deload"
                     reasons.append("Nach 3 Belastungswochen folgt eine Entlastungswoche.")
-            elif enough and inter_ok and (not decs or max(decs) <= 6):
+            elif enough and inter_ok and drift_ok:
                 if hr_ok is not False:
                     step = 0.015 if hr_ok else 0.01
                     neu = int(round(ftp_w * (1 + step)))

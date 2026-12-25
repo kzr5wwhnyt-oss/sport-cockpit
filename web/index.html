@@ -279,7 +279,15 @@ table.splits .sb{height:8px;border-radius:4px;background:var(--run)}
 .sugg{display:flex;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.sugg:first-of-type{border-top:0}
 .sugg .si{font-size:22px;line-height:1;flex:none;width:30px;text-align:center}
 .sugg b{display:block;font-size:15px}.sugg p{margin:4px 0 0;font-size:13px;line-height:1.45}
-.tabs button{font-size:10.5px}
+.tabs button{font-size:10.5px} .tabs{padding-left:2px;padding-right:2px} .tabs button{font-size:9.6px;letter-spacing:-.1px} .tabs button svg{width:22px;height:22px}
+.fbhead{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0 4px}.fbhead div{text-align:center}.fbhead b{display:block;font-size:20px;font-weight:750}.fbhead b small{font-size:12px;opacity:.6;font-weight:600}.fbhead span{font-size:11px;opacity:.7}
+.fbday{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}.fbday:last-of-type{border-bottom:0}.fbday .dn{width:24px;font-weight:700;color:var(--muted);font-size:13px;padding-top:2px}.fbday .tt{flex:1}.fbday .tt b{display:block;font-size:15px}.fbday .tt span{display:block;font-size:13px;color:var(--muted);margin-top:2px;line-height:1.4}
+.fbgrade{display:flex;gap:12px;align-items:center;margin:4px 0 10px}.fbgrade b{display:block}.fbgrade span{font-size:13px;color:var(--muted)}
+.fbdec{padding:10px 12px;border-radius:12px;font-size:14px;margin-bottom:8px;background:var(--soft)}.fbdec.ok{background:#e3f3e9}
+.fbold{border-top:1px solid var(--line);padding:10px 0}.fbold summary{display:flex;gap:10px;align-items:center;cursor:pointer;list-style:none;font-size:14px}.fbold summary::-webkit-details-marker{display:none}.fgrade{flex:none;display:inline-block;padding:6px 12px;border-radius:999px;font-weight:750;font-size:14px;color:#fff;background:#c9ccd1}.fbgrade .fgrade{color:#fff;font-size:14px} .fgrade.sm{font-size:11px;padding:3px 9px}.fgrade.f1{background:#2f8a57}.fgrade.f2{background:#7fae6c}.fgrade.f3{background:#d9a62c}.fgrade.f4{background:#d4503a}
+.fdot{display:inline-block;width:14px;height:14px;border-radius:50%;background:#c9ccd1}.fdot.f1{background:#2f8a57}.fdot.f2{background:#9bbf8a}.fdot.f3{background:#e3b53c}.fdot.f4{background:#d4503a}
+.fbday .ic{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:800;flex:none}
+.rrec.f4{border-left:4px solid #d4503a}.rrec.f3{border-left:4px solid #e3b53c}.rrec.f1{border-left:4px solid #2f8a57}
 </style>
 </head>
 <body>
@@ -327,6 +335,7 @@ function delta(cur, prev){ if(!prev && !cur) return ''; if(!prev) return '<span 
   return `<span class="delta ${p>0?'up':'down'}">${p>0?'+':'−'}${Math.abs(p)} %</span>`; }
 function decode(str){ const pts=[]; let i=0,lat=0,lng=0; while(i<str.length){ let b,s=0,r=0; do{b=str.charCodeAt(i++)-63;r|=(b&31)<<s;s+=5}while(b>=32); lat+=(r&1)?~(r>>1):(r>>1); s=0;r=0; do{b=str.charCodeAt(i++)-63;r|=(b&31)<<s;s+=5}while(b>=32); lng+=(r&1)?~(r>>1):(r>>1); pts.push([lat/1e5,lng/1e5]); } return pts; }
 const ICON = {
+  chat:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4V5Z"/><path d="M8 9.5h8M8 12.5h5"/></svg>',
   home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/></svg>',
   list:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>',
   heart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/><path d="M3 12h4l2-3 3 6 2-3h7"/></svg>',
@@ -478,12 +487,12 @@ function render(){
   const ath=DATA.athlete||{};
   const h=new Date().getHours();
   const gruss = h<5?'Gute Nacht':h<11?'Guten Morgen':h<14?'Mahlzeit':h<18?'Hallo':'Guten Abend';
-  const titles={home:'Überblick',plan:'Trainingsplan',form:'Form & Erholung',list:'Aktivitäten',stats:'Statistik',recs:'Rekorde'};
+  const titles={home:'Überblick',plan:'Trainingsplan',feed:'Feedback',form:'Form & Erholung',list:'Aktivitäten',stats:'Statistik',recs:'Rekorde'};
   const groupsHere=Object.keys(GROUPS).filter(k=>ACTS.some(a=>a.g===k)).sort((a,b)=>ACTS.filter(x=>x.g===b).length-ACTS.filter(x=>x.g===a).length);
-  const chips = S.tab==='recs' || S.tab==='plan' || S.tab==='form' || groupsHere.length<2 ? '' : `<div class="chips">${['all',...groupsHere].map(k=>`<button class="chip ${S.filter===k?'on':''}" data-f="${k}">${k==='all'?'Alle':`<i style="background:${GROUPS[k].color}"></i>${GROUPS[k].label}`}</button>`).join('')}</div>`;
+  const chips = S.tab==='recs' || S.tab==='plan' || S.tab==='feed' || S.tab==='form' || groupsHere.length<2 ? '' : `<div class="chips">${['all',...groupsHere].map(k=>`<button class="chip ${S.filter===k?'on':''}" data-f="${k}">${k==='all'?'Alle':`<i style="background:${GROUPS[k].color}"></i>${GROUPS[k].label}`}</button>`).join('')}</div>`;
   let body='';
   if(!ACTS.length) body='<div class="empty">Noch keine Aktivitäten gefunden.<br>Sobald etwas auf Strava ist, erscheint es hier.</div>';
-  else body = ({home:viewHome,plan:viewPlan,form:viewForm,list:viewList,stats:viewStats,recs:viewRecs}[S.tab]||viewHome)();
+  else body = ({home:viewHome,plan:viewPlan,feed:viewFeedback,form:viewForm,list:viewList,stats:viewStats,recs:viewRecs}[S.tab]||viewHome)();
   $('#app').innerHTML = `
   <header class="top"><div class="wrap">
     <div class="toprow"><div><div class="hello">${gruss}${ath.firstname?', '+esc(ath.firstname):''}</div><h1>${titles[S.tab]}</h1></div>
@@ -493,7 +502,7 @@ function render(){
   <main class="wrap">${body}
     <div class="foot">Stand ${stand()} · Daten von Strava</div>
   </main>
-  <nav class="tabs">${[['home','Überblick',ICON.home],['plan','Plan',ICON.plan],['form','Form',ICON.heart],['list','Aktivitäten',ICON.list],['stats','Statistik',ICON.stats],['recs','Rekorde',ICON.trophy]].map(([k,l,i])=>`<button data-tab="${k}" class="${S.tab===k?'on':''}">${i}${l}</button>`).join('')}</nav>`;
+  <nav class="tabs">${[['home','Überblick',ICON.home],['plan','Plan',ICON.plan],['feed','Feedback',ICON.chat],['form','Form',ICON.heart],['list','Aktivitäten',ICON.list],['stats','Statistik',ICON.stats],['recs','Rekorde',ICON.trophy]].map(([k,l,i])=>`<button data-tab="${k}" class="${S.tab===k?'on':''}">${i}${l}</button>`).join('')}</nav>`;
   afterRender();
 }
 function stand(){ if(!DATA.generated) return '–'; const g=new Date(DATA.generated); const m=Math.round((Date.now()-g)/60000);
@@ -567,7 +576,7 @@ function viewHome(){
   const ly=A.filter(a=>a.d.getFullYear()===y-1 && a.d<=new Date(y-1,now.getMonth(),now.getDate(),23,59));
   const last=A[0];
   const streak=weekStreak(A);
-  return `${todayMini()}${formMini()}
+  return `${feedbackMini()}${todayMini()}${formMini()}
   <section class="card hero">
     <div class="weekhead"><div>
       <h2>Diese Woche</h2>
@@ -1464,6 +1473,19 @@ function forecast(c, overrides){
 }
 function sgn(v){ const r=Math.round(v); return (r>0?'+':r<0?'−':'')+Math.abs(r); }
 function formCls(v){ return v==null?'':v>5?'f1':v>-10?'f2':v>-25?'f3':'f4'; }
+// Vorbelastung durch Gym/Laufen am Vortag (echt, nachgetragen oder – für kommende Tage – geplant)
+function preOf(day){
+  const prev=addDays(day,-1), ps=ymd(prev), today=ymd(new Date()), it={};
+  ACTS.forEach(a=>{ if(ymd(a.d)===ps && a.g!=='ride' && (a.mov||0)>=600){ const t=RUN_TYPES.includes(a.type)?'run':GYM_TYPES.includes(a.type)?'gym':null; if(t) it[t]=(it[t]||0)+(a.mov/3600*(t==='run'?70:45)); } });
+  const m=markOf(prev)||{}; ['gym','run'].forEach(t=>{ if(m[t]!=null&&it[t]==null) it[t]=m[t]; });
+  const i=(prev.getDay()+6)%7, xs=xList(schedFor(ymd(monday(prev))).s,i);
+  let planned=false;
+  if(ps>=today) xs.forEach(x=>{ if(it[x.t]==null){ it[x.t]=xTss(x); planned=true; } });
+  const ks=Object.keys(it); if(!ks.length) return null;
+  const legs=xs.some(x=>x.t==='gym'&&(x.f==='legs'||(x.i===3&&x.f!=='upper')));
+  const tot=ks.reduce((a,k)=>a+it[k],0); if(tot<35&&!legs&&!it.run) return null;
+  return {txt:ks.map(k=>XT[k].n+(k==='gym'&&legs?' (Beine)':'')).join(' + '), tss:tot, legs, planned, wd:WD[i]};
+}
 function weekHints(c, ws, s, fc){
   const H=[], fp=c.fp, mon=new Date(ws+'T12:00:00'), today=ymd(new Date());
   const kind=i=>wKind(s[String(i)],fp);
@@ -1475,7 +1497,10 @@ function weekHints(c, ws, s, fc){
     if(hard && i>0 && xp.some(x=>x.t==='gym'&&(x.f==='legs'||(x.i===3&&x.f!=='upper')))) H.push(['warn',`Beintraining am ${WD[i-1]} vor der harten Radeinheit am ${WD[i]} – die Beine sind vorbelastet. Besser Oberkörper, leichter, oder Gym nach der Radeinheit.`]);
     if(hard && xs.some(x=>x.t==='gym')) H.push(['info',`${WD[i]}: Gym und harte Radeinheit am selben Tag – erst Rad, dann Gym, möglichst 6 Std. Abstand.`]);
     if(hard && i>0 && xp.some(x=>x.t==='run'&&(x.i||2)>=2)) H.push(['info',`Laufen am ${WD[i-1]} vor der harten Einheit am ${WD[i]}: locker halten (Intensität „leicht“).`]);
-    if(hard && xs.some(x=>x.t==='run'&&(x.i||2)===3)) H.push(['warn',`${WD[i]}: hartes Laufen und harte Radeinheit am selben Tag – zu viel. Eins davon verschieben.`]); }
+    if(hard && xs.some(x=>x.t==='run'&&(x.i||2)===3)) H.push(['warn',`${WD[i]}: hartes Laufen und harte Radeinheit am selben Tag – zu viel. Eins davon verschieben.`]);
+    const pr=preOf(day);
+    if(pr && kind(i)==='main') H.push(['info',`${WD[i]}: Grundlage nach ${pr.txt} am ${pr.wd} – fühlt sich schwerer an, der Puls läuft höher. Puls-Drift bis 8 % ist okay (wird milder bewertet), Watt nicht hochziehen.`]);
+    if(pr && hard && !pr.planned && !H.some(h=>h[1].startsWith(`Laufen am ${WD[i-1]}`)||h[1].startsWith(`Beintraining am ${WD[i-1]}`))) H.push(['info',`${WD[i]}: Gestern ${pr.txt} – heute die harte Einheit länger einfahren. Die App bewertet mit 5 % statt 2 % Toleranz.`]); }
   if([0,1,2,3,4,5,6].every(i=>{ const k=kind(i); return k==='main'||k==='hard'||xList(s,i).length; }) && [0,1,2,3,4,5,6].some(i=>xList(s,i).length)) H.push(['warn','Kein kompletter Ruhetag – mit Gym und Laufen ist jeder Tag belegt. Mindestens einen Tag ganz frei lassen.']);
   if(fc){ const sun=fc[ymd(addDays(mon,6))], start=(c.P.load||[]).find(x=>x.d===ymd(addDays(mon,-1)));
     const startCtl = start?start.ctl:(fc[ws]?fc[ws].ctl:null);
@@ -1506,6 +1531,94 @@ function readinessCard(c){
     <div class="muted" style="font-size:12px;margin-top:6px">Vorhersage aus deiner Fitness (CTL) und Ermüdung (ATL) plus allen geplanten Einheiten – Rad, Gym und Laufen. Gym und Laufen gehen mit einer Schätzung nach Dauer und Intensität ein, bis die echte Aktivität aus Strava da ist.</div></section>`;
 }
 
+// ---------- Feedback (eigene Seite) ----------
+const DEC_TXT={up:['Steigerung','Ziele erreicht – Stufe und Watt steigen.','ok'],hold:['Halten','Stufe und Watt bleiben gleich.','mid'],deload:['Entlastung','Jetzt kommt eine leichtere Woche, damit der Körper das Training verarbeitet.','mid'],resume:['Weiter','Nach der Entlastung geht es mit der Stufe weiter.','ok'],start:['Start','Planstart.','mid']};
+function wkStats(P,w){ const a=new Date(w.start+'T00:00:00'), b=addDays(a,7);
+  const rides=ACTS.filter(x=>x.g==='ride'&&x.d>=a&&x.d<b), other=ACTS.filter(x=>x.g!=='ride'&&x.d>=a&&x.d<b&&(x.mov||0)>=600);
+  const L=(P.load||[]).filter(x=>x.d>=w.start&&x.d<ymd(b)); const tss=L.reduce((t,x)=>t+(x.tss||0),0);
+  const main=w.days.filter(d=>d.unit&&d.unit!=='U0'&&(d.unit!=='C'||d.main)), done=main.filter(d=>d.act||d.man);
+  let xs=0; for(let i=0;i<7;i++){ const day=addDays(a,i), m=markOf(day)||{}; xs+=['gym','run'].filter(t=>realX(day,t)||m[t]!=null).length; }
+  const sun=(P.load||[]).find(x=>x.d===ymd(addDays(a,6)));
+  return {rides:rides.length, h:rides.reduce((t,x)=>t+(x.mov||0),0)/3600, tss:Math.round(tss), planned:main.length, done:done.length, missed:main.filter(d=>d.miss).length, xs, other:other.length, tsb:sun?sun.tsb:null, hits:main.filter(d=>d.hit===true).length, fails:main.filter(d=>d.hit===false).length, pre:w.days.filter(d=>d.pre&&(d.act||d.man)).length}; }
+function wkGrade(st,reasons){ const ok=(reasons||[]).filter(r=>r.startsWith('✓')).length, no=(reasons||[]).filter(r=>r.startsWith('✗')).length;
+  const comp=st.planned?st.done/st.planned:0, q=ok+no?ok/(ok+no):comp; const v=comp*0.55+q*0.45;
+  return v>=0.85?['Stark','f1']:v>=0.65?['Gut','f2']:v>=0.45?['Okay','f3']:['Ausbaufähig','f4']; }
+function unitName(d){ return d.unit==='C'?(d.name||'Eigenes Workout'):(UNIT_N[d.unit]||d.unit); }
+function dayFeedback(c,i,d,day){
+  const today=ymd(new Date()), ds=ymd(day), isT=ds===today, se=c.sessOf(i), m=markOf(day)||{}, pr=d.pre?{txt:d.pre.replace(' am Vortag','')}:preOf(day);
+  const xs=xList(c.sched.s,i), xDoneL=['gym','run'].filter(t=>realX(day,t)||m[t]!=null), xMiss=xs.filter(x=>!xDoneL.includes(x.t)&&!isT);
+  let ic='·', head='', txt=[], cls='plan';
+  if(se){ head=se.title;
+    if(d.act||d.man){ ic=d.hit===false?'!':'✓'; cls=d.hit===false?'no':'ok';
+      txt.push(d.man?(d.hit===false?'Selbst abgehakt – Ziel knapp verfehlt.':'Selbst als erledigt abgehakt.'):(d.txt?esc(d.txt.replace(/ – nach .* milder bewertet/,''))+'.':'Gefahren.'));
+      if(pr) txt.push(`Vorbelastet durch ${esc(pr.txt)} am Vortag – dass es sich schwerer anfühlte, ist normal. Die App bewertet das milder.`);
+      if(d.hit===true&&wKind(c.sched.s[String(i)],c.fp)==='hard') txt.push('Ziel geschafft – genau so entsteht der Fortschritt. 💪');
+      else if(d.hit===false&&!pr) txt.push('Knapp drunter: nächstes Mal ausgeruhter starten, vorher Kohlenhydrate essen und gut einfahren.');
+      else if(d.hit===false&&pr) txt.push('Mit der Vorbelastung kein Grund zur Sorge – nächstes Mal Gym/Laufen nicht direkt davor legen.');
+    } else if(d.miss){ ic='✗'; cls='miss'; txt.push('Verpasst. Nicht einfach nachholen, wenn danach direkt eine harte Einheit kommt – lieber den Rest der Woche sauber durchziehen.'); }
+    else if(isT){ ic='●'; cls='now'; txt.push(pr?`Heute geplant – nach ${esc(pr.txt)} gestern: gut einfahren, Watt nicht übertreiben.`:'Heute geplant.'); }
+  } else { head='Ruhetag'; ic='R'; cls='rest';
+    if(d.extra){ txt.push('Trotzdem gefahren – zählt als Zusatzbelastung.'); }
+    else if(!xs.length&&!xDoneL.length) txt.push('Pause – die Erholung lässt das Training wirken.'); }
+  if(xDoneL.length){ if(!se){ head=xDoneL.map(t=>XT[t].n).join(' + '); ic='✓'; cls='ok'; }
+    txt.push(xDoneL.map(t=>`${XT[t].ic} ${XT[t].n} erledigt${realX(day,t)?'':' (nachgetragen)'}`).join(' · ')+'.');
+    const nk=wKind(c.sched.s[String(i+1)],c.fp);
+    if(i<6&&(nk==='hard'||nk==='main')) txt.push(`Das macht ${WDL[i+1]}s ${nk==='hard'?'harte Einheit':'Grundlage'} spürbar schwerer – ist in Plan und Bewertung berücksichtigt.`); }
+  if(xMiss.length){ txt.push(xMiss.map(x=>`${XT[x.t].ic} ${XT[x.t].n} nicht gemacht`).join(' · ')+'.'); if(!se&&!xDoneL.length){ ic='✗'; cls='miss'; head=xMiss.map(x=>XT[x.t].n).join(' + '); } }
+  return `<div class="fbday"><span class="dn">${WD[i]}</span><div class="tt"><b>${esc(head)}</b><span>${txt.join(' ')}</span></div><span class="ic ${cls}">${ic}</span></div>`;
+}
+function viewFeedback(){
+  const c=planCtx(); if(!c) return '<div class="empty">Das Feedback erscheint, sobald der Trainingsplan berechnet ist.</div>';
+  const {P,cur,wd}=c; let html='';
+  // --- Diese Woche bisher
+  const ws=ymd(monday(new Date())), fc=forecast(c), R=readiness(c);
+  const days=[0,1,2,3,4,5,6].slice(0,wd+1);
+  const dd=days.map(i=>({i,d:c.dayOf(i)||{},day:addDays(monday(new Date()),i)}));
+  const mainP=dd.filter(x=>c.sessOf(x.i)&&wKind(c.sched.s[String(x.i)],c.fp)!=='rec'&&ymd(x.day)<ymd(new Date())), mainD=dd.filter(x=>x.d.act||x.d.man);
+  const missed=mainP.filter(x=>x.d.miss), restLeft=[0,1,2,3,4,5,6].filter(i=>i>wd&&c.sessOf(i)).length;
+  const xsDone=dd.reduce((t,x)=>{ const m=markOf(x.day)||{}; return t+['gym','run'].filter(k=>realX(x.day,k)||m[k]!=null).length; },0);
+  const L=(P.load||[]).filter(x=>x.d>=ws); const tssNow=Math.round(L.reduce((t,x)=>t+(x.tss||0),0));
+  const tssPlan=fc?Math.round([0,1,2,3,4,5,6].reduce((t,i)=>t+((fc[ymd(addDays(monday(new Date()),i))]||{}).plan||{t:0}).t,0)):null;
+  let verdict, vc;
+  if(missed.length>=2){ verdict=`${missed.length} Einheiten verpasst – die Steigerung am Montag ist so unwahrscheinlich. Zieh die restlichen ${restLeft} sauber durch, ohne Verpasstes zusätzlich reinzuquetschen.`; vc='f4'; }
+  else if(missed.length===1){ verdict=`Eine Einheit verpasst – das ist erlaubt (eine darf pro Woche ausfallen). Die restlichen ${restLeft} Einheiten zählen jetzt.`; vc='f3'; }
+  else if(R&&R.tsb<-25){ verdict='Alles gemacht – aber du bist ziemlich müde. Schlaf und Essen haben jetzt Vorrang, harte Einheiten notfalls verschieben.'; vc='f3'; }
+  else { verdict = mainD.length?'Läuft nach Plan – weiter so.':'Die Woche hat gerade erst begonnen.'; vc='f1'; }
+  html+=`<section class="card hero"><h2>Diese Woche bisher <small>Woche ${cur.n} · Stufe ${c.lvl}</small></h2>
+    <div class="fbhead"><div><b>${mainD.length}</b><span>Einheiten erledigt</span></div><div><b>${xsDone}</b><span>Gym/Laufen</span></div><div><b>${tssNow}${tssPlan?`<small>/${tssPlan}</small>`:''}</b><span>Belastung (TSS)</span></div><div><b>${R?sgn(R.tsb):'–'}</b><span>Form</span></div></div>
+    <div class="rrec ${vc}">${verdict}</div></section>`;
+  html+=`<section class="card"><h2>Was bisher passiert ist</h2>${dd.map(x=>dayFeedback(c,x.i,x.d,x.day)).join('')}
+    <button class="btn ghost" data-mk="${ymd(new Date())}">✓ Etwas nachtragen</button></section>`;
+  // --- Ausblick
+  if(fc){ const H=weekHints(c,ws,schedFor(ws).s,fc); const nxt=[0,1,2,3,4,5,6].filter(i=>i>wd&&c.sessOf(i)).map(i=>{ const f=fc[ymd(addDays(monday(new Date()),i))]; return `<div class="rec"><div class="l"><b>${WD[i]} · ${esc(c.sessOf(i).title)}</b><span>${f&&f.fb!=null?'Form davor voraussichtlich '+sgn(f.fb):''}${preOf(addDays(monday(new Date()),i))?' · vorbelastet':''}</span></div><div class="v"><span class="fdot ${formCls(f&&f.fb)}"></span></div></div>`; }).join('');
+    if(nxt||H.length) html+=`<section class="card"><h2>Ausblick auf den Rest der Woche</h2>${nxt}${H.map(([k,t])=>`<div class="pew ${k}">${esc(t)}</div>`).join('')}</section>`; }
+  // --- Letzte Woche
+  const W=P.weeks; const k=W.length-2;
+  if(k>=0){ const w=W[k], st=wkStats(P,w), why=cur.reasons||[], g=wkGrade(st,why), dc=DEC_TXT[cur.decision]||DEC_TXT.hold;
+    const tips=[];
+    if(st.missed) tips.push(`📅 ${st.missed} Einheit${st.missed>1?'en':''} verpasst – plane lieber realistisch (z. B. 3 sichere statt 4 wackelige Termine). „Woche selbst planen“ hilft.`);
+    if(st.fails&&st.pre) tips.push('🏋️ Ein Ziel wurde nach Gym/Laufen am Vortag verfehlt – harte Radeinheiten nicht direkt nach Bein-Training legen.');
+    else if(st.fails) tips.push('⚡ Ein Ziel knapp verfehlt – vor harten Einheiten Kohlenhydrate essen, gut schlafen und 15 min einfahren.');
+    if(why.some(r=>r.startsWith('✗ Grundlage'))) tips.push('💧 Puls-Drift in der Grundlage zu hoch – Watt am unteren Ende halten, mehr trinken, bei langen Fahrten etwas essen.');
+    if(st.tsb!=null&&st.tsb<-25) tips.push('😴 Form am Sonntag sehr negativ – diese Woche besonders auf Schlaf achten und Ruhetage wirklich ruhig halten.');
+    if(st.xs>=3) tips.push('🏃 Viel Gym/Laufen dazu – gut für die Allround-Fitness, aber es kostet Erholung. Mindestens einen Tag komplett frei lassen.');
+    if(!tips.length) tips.push('✅ Saubere Woche – genau so weitermachen. Die nächste Steigerung kommt automatisch, wenn die Ziele passen.');
+    html+=`<section class="card"><h2>Feedback zur letzten Woche <small>Woche ${w.n} · ab ${dateTxt(new Date(w.start+'T12:00:00'))}</small></h2>
+      <div class="fbgrade"><span class="fgrade ${g[1]}">${g[0]}</span><div><b>${st.done} von ${st.planned} Einheiten</b><span>${st.rides} Fahrten · ${Math.floor(st.h)} h ${pad(Math.round(st.h%1*60))} min · Belastung ${st.tss}${st.xs?` · ${st.xs}× Gym/Laufen`:''}${st.tsb!=null?` · Form So ${sgn(st.tsb)}`:''}</span></div></div>
+      <div class="fbdec ${dc[2]}"><b>${dc[0]}:</b> ${dc[1]}${cur.decision==='up'?` Jetzt Stufe ${cur.level}, Plan-FTP ${cur.ftp} W.`:''}</div>
+      <ul class="reasons">${why.filter(r=>!/^(Startstufe|Woche \d+:)/.test(r)).map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
+      <div class="tips"><b>Für diese Woche</b>${tips.map(t=>`<div><span>${esc(t)}</span></div>`).join('')}</div></section>`;
+  }
+  // --- Frühere Wochen
+  if(k>=1){ const rows=[]; for(let j=k-1;j>=Math.max(0,k-8);j--){ const w=W[j], st=wkStats(P,w), why=W[j+1].reasons||[], g=wkGrade(st,why), dc=DEC_TXT[W[j+1].decision]||DEC_TXT.hold;
+      rows.push(`<details class="fbold"><summary><span class="fgrade sm ${g[1]}">${g[0]}</span><span><b>Woche ${w.n}</b> · ${st.done}/${st.planned} Einheiten · ${dc[0]}</span></summary><ul class="reasons">${why.map(r=>`<li>${esc(r)}</li>`).join('')}</ul></details>`); }
+    html+=`<section class="card"><h2>Frühere Wochen</h2>${rows.join('')}</section>`; }
+  html+=`<div class="muted" style="font-size:12px;margin:0 4px">Das Feedback berücksichtigt alles, was passiert ist – Strava-Aktivitäten und Nachgetragenes. Gym oder Laufen am Vortag machen die nächste Radeinheit schwerer: Die App bewertet sie dann milder (5 % statt 2 % Watt-Toleranz, Puls-Drift bis 8 %, Puls-Grenze 94 %).</div>`;
+  return html;
+}
+function feedbackMini(){ const c=planCtx(); if(!c||c.wd>1||c.P.weeks.length<2) return ''; const w=c.P.weeks[c.P.weeks.length-2], st=wkStats(c.P,w), g=wkGrade(st,c.cur.reasons);
+  return `<section class="card"><h2>Feedback zur letzten Woche</h2><button class="todaymini" data-tab="feed"><div class="tt"><b>${g[0]} · ${st.done} von ${st.planned} Einheiten</b><span>${(DEC_TXT[c.cur.decision]||DEC_TXT.hold)[0]} – antippen für Details</span></div><span class="fgrade ${g[1]}">${g[0]}</span></button></section>`; }
+
 // ---------- Form & Erholung (eigene Seite) ----------
 function lerp(x,x0,x1,y0,y1){ return y0+(Math.max(x0,Math.min(x1,x))-x0)/(x1-x0)*(y1-y0); }
 function readiness(c){
@@ -1519,6 +1632,7 @@ function readiness(c){
   if(r){ hLeft=Math.round((new Date(r.ready)-Date.now())/36e5); if(hLeft>0){ sc-=Math.min(25,hLeft); why.push(`noch ca. ${hLeft} Std. Erholung von der letzten harten Einheit`); } }
   const acwr = ctl>5 ? atl/ctl : null;
   if(acwr && acwr>1.5){ sc-=10; why.push('Belastung der letzten Tage deutlich über deinem Schnitt'); }
+  const pr=preOf(new Date()); if(pr&&!pr.planned){ const pen=Math.round(Math.min(15,pr.tss/6)+(pr.legs?5:0)); sc-=pen; why.push(`gestern ${pr.txt} – ${pr.legs?'Beine vorbelastet':'Zusatzbelastung'}`); }
   sc=Math.round(Math.max(0,Math.min(100,sc)));
   const lab = sc>=75?['Bereit für harte Einheiten','f1'] : sc>=55?['Gut – normales Training','f2'] : sc>=35?['Eher locker – Grundlage','f3'] : ['Erholung empfohlen','f4'];
   why.unshift(`Form ${sgn(tsb)} (Fitness ${Math.round(ctl)}, Ermüdung ${Math.round(atl)})`);
