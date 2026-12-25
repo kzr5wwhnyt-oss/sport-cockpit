@@ -157,7 +157,7 @@ table.splits .sb{height:8px;border-radius:4px;background:var(--run)}
 .nutri{background:var(--soft);border-radius:12px;padding:10px 12px;margin-top:12px;font-size:13px}
 .nutri b{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:3px}
 .status{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;margin-top:8px}
-.mkbtn{margin-top:10px} .mkmini{font-size:12px;font-weight:700;color:var(--accent,#12372a);text-decoration:underline} .rec[data-mk]{cursor:pointer}
+.mkbtn{margin-top:10px} .mknav{font-size:22px;font-weight:700;line-height:1} .mknav[disabled]{opacity:.3} .mkmini{font-size:12px;font-weight:700;color:var(--accent,#12372a);text-decoration:underline} .rec[data-mk]{cursor:pointer}
 .mkgrid{display:grid;gap:8px} .mkopt{display:block;width:100%;text-align:left;padding:12px 14px;border-radius:12px;border:1.5px solid var(--line,#e4e2dc);background:#fff;font-weight:600;font-size:15px}
 .mkopt.on{border-color:#15181d;background:var(--soft)} .mkopt.on.ok{border-color:var(--up);background:#e3f3e9;color:var(--up)} .mkopt.on.no{border-color:var(--down);background:#f8e6e1;color:var(--down)}
 .status.ok{background:#e3f3e9;color:var(--up)} .status.no{background:#f8e6e1;color:var(--down)} .status.open{background:var(--soft);color:var(--muted)} .status.rest{background:#e8eefc;color:#2f4fa8}
@@ -500,11 +500,16 @@ function stand(){ if(!DATA.generated) return '–'; const g=new Date(DATA.genera
   if(m<60) return `vor ${Math.max(1,m)} Min.`; if(m<60*24) return `vor ${Math.round(m/60)} Std.`; return `${g.getDate()}.${g.getMonth()+1}. ${pad(g.getHours())}:${pad(g.getMinutes())}`; }
 
 document.addEventListener('click', e => {
-  const t=e.target.closest('[data-mk],[data-mkr],[data-mkx],[data-frange],[data-peoff],[data-pesave],[data-pereset],#planEdit,[data-pfm],[data-tab],[data-f],[data-a],[data-y],[data-lv],[data-hrsave],#menuBtn,#moreBtn,#goalBtn,[data-close],#heatBtn,#wBtn');
+  const t=e.target.closest('[data-mk],[data-mkr],[data-mkx],[data-mkd],[data-mka],[data-mki],[data-mks],[data-mkc],[data-frange],[data-peoff],[data-pesave],[data-pereset],#planEdit,[data-pfm],[data-tab],[data-f],[data-a],[data-y],[data-lv],[data-hrsave],#menuBtn,#moreBtn,#goalBtn,[data-close],#heatBtn,#wBtn');
   if(!t) return;
-  if(t.dataset.mk!==undefined && !t.dataset.a){ openMark(+t.dataset.mk); }
-  else if(t.dataset.mkr){ setMark(t.dataset.mkr); }
+  if(t.dataset.mk!==undefined && !t.dataset.a){ openMark(t.dataset.mk); }
+  else if(t.dataset.mkr){ setMark('r:'+t.dataset.mkr); }
   else if(t.dataset.mkx){ setMark(t.dataset.mkx); }
+  else if(t.dataset.mkd){ markNav(+t.dataset.mkd); }
+  else if(t.dataset.mka){ MK.add={t:t.dataset.mka,min:t.dataset.mka==='gym'?60:45,i:2}; renderMark(); }
+  else if(t.dataset.mki){ const mi=$('#mkMin'); if(mi) MK.add.min=Math.max(5,Math.min(300,parseInt(mi.value,10)||MK.add.min)); MK.add.i=+t.dataset.mki; renderMark(); }
+  else if(t.dataset.mks!==undefined){ const mi=$('#mkMin'); if(mi) MK.add.min=Math.max(5,Math.min(300,parseInt(mi.value,10)||MK.add.min)); setMark('add'); }
+  else if(t.dataset.mkc!==undefined){ MK.add=null; renderMark(); }
   else if(t.dataset.frange){ LS.set('sc.frange',t.dataset.frange); const y=scrollY; render(); scrollTo(0,y); }
   else if(t.dataset.peoff){ const ws=ymd(addDays(monday(new Date()),7*(+t.dataset.peoff))); const sc=schedFor(ws); PE={...PE,off:+t.dataset.peoff,ws,s:JSON.parse(JSON.stringify(sc.s)),custom:sc.custom,add:null}; renderPE(true); }
   else if(t.dataset.pesave!==undefined){ peSave(false); }
@@ -1059,8 +1064,8 @@ function viewPlan(){
   if(se){
     let st='';
     if(e&&e.act){ st=`<button class="status ${e.hit===false?'no':'ok'}" data-a="${e.act}">${e.hit===false?'Gefahren – Ziel knapp verfehlt':'Erledigt ✓'}${e.txt?' · '+esc(e.txt):''}</button>`; }
-    else if(e&&e.man){ st=`<button class="status ${e.hit===false?'no':'ok'}" data-mk="${wd}">${e.hit===false?'Selbst markiert – Ziel knapp verfehlt':'Selbst als erledigt markiert ✓'} · ändern</button>`; }
-    else st=`<span class="status open">Geplant · ca. ${sessMin(se)} min</span><button class="btn mkbtn" data-mk="${wd}">✓ Als erledigt markieren</button>`;
+    else if(e&&e.man){ st=`<button class="status ${e.hit===false?'no':'ok'}" data-mk="${ymd(new Date())}">${e.hit===false?'Selbst markiert – Ziel knapp verfehlt':'Selbst als erledigt markiert ✓'} · ändern</button>`; }
+    else st=`<span class="status open">Geplant · ca. ${sessMin(se)} min</span><button class="btn mkbtn" data-mk="${ymd(new Date())}">✓ Als erledigt markieren</button>`;
     html+=`<section class="card sess"><h2>Heute · ${WDL[wd]} <small>Stufe ${lvl}${deload?' · Entlastungswoche':''}</small></h2>
       <h3>${esc(se.title)}</h3><div class="meta">${esc(se.focus)} · ${esc(se.mode)}</div>${st}
       <div class="prof">${profile(se,fp)}</div>${stepList(se,fp)}
@@ -1072,15 +1077,16 @@ function viewPlan(){
       <div class="nutri"><b>Ruhephase</b>${rc.rdy||'Locker bewegen, dehnen, viel trinken, gut schlafen.'}${wd===1?'<br>Heute: 15–20 min Mobility (Hüfte, Rücken, Waden).':''}${ex?'<br>Du bist heute trotzdem gefahren – das zählt als Zusatzbelastung.':''}</div></section>`;
   }
   const xsT=xList(c.sched.s,wd);
-  if(xsT.length) html+=`<section class="card"><h2>Außerdem heute</h2>${xsT.map(x=>`<div class="rec" data-mk="${wd}"><div class="l"><b>${XT[x.t].ic} ${XT[x.t].n}${x.t==='gym'&&x.f?' · '+XF[x.f]:''}</b><span>${x.min} min · ${XI[(x.i||2)-1]}${x.t==='gym'&&se&&wKind(c.sched.s[String(wd)],fp)==='hard'?' · erst Rad, dann Gym':''}</span></div><div class="v">${xDone(new Date(),x.t)?'✓':'<span class="mkmini">Erledigt?</span>'}</div></div>`).join('')}</section>`;
+  if(xsT.length) html+=`<section class="card"><h2>Außerdem heute</h2>${xsT.map(x=>`<div class="rec" data-mk="${ymd(new Date())}"><div class="l"><b>${XT[x.t].ic} ${XT[x.t].n}${x.t==='gym'&&x.f?' · '+XF[x.f]:''}</b><span>${x.min} min · ${XI[(x.i||2)-1]}${x.t==='gym'&&se&&wKind(c.sched.s[String(wd)],fp)==='hard'?' · erst Rad, dann Gym':''}</span></div><div class="v">${xDone(new Date(),x.t)?'✓':'<span class="mkmini">Erledigt?</span>'}</div></div>`).join('')}</section>`;
   // Woche
   const rows=[0,1,2,3,4,5,6].map(i=>{ const d=c.dayOf(i)||{}; const s2=c.sessOf(i); const isT=sameWeek&&i===wd; let [cls,ic]=dayStatus(d,isT);
     { const xs0=xList(c.sched.s,i), dd0=addDays(monday(new Date()),i); if(!c.sessOf(i)&&xs0.length&&!d.extra){ const done=xs0.every(x=>xDone(dd0,x.t)); [cls,ic]= done?['ok','✓']:(dd0<new Date(new Date().toDateString())?['miss','✗']:(isT?['now','●']:['plan','○'])); } }
     const xs=xList(c.sched.s,i), dday=addDays(monday(new Date()),i);
+    if(!s2&&!xs.length&&!d.extra&&extraLines(dday,xs)) [cls,ic]=['ok','+'];
     const t=s2?s2.title:(xs.length?xs.map(x=>XT[x.t].n).join(' + ')+' (kein Rad)':'Ruhetag'); const sub=s2?(d.act?(d.txt||'gefahren'):d.man?(d.hit===false?'selbst markiert · Ziel knapp verfehlt':'selbst als erledigt markiert'):d.miss?'verpasst – antippen zum Abhaken':s2.goal):(d.extra?'trotzdem gefahren':d.rest||'');
-    return `<button class="wkrow ${isT?'today':''}" ${d.act||d.extra?`data-a="${d.act||d.extra}"`:(sameWeek&&i<=wd&&(s2||xs.length)?`data-mk="${i}"`:'')}><span class="dn">${WD[i]}</span><span class="tt"><b>${esc(t)}</b><span>${esc(sub)}</span>${xs.map(x=>`<span class="xline">${XT[x.t].ic} ${esc(xTxt(x))}${xDone(dday,x.t)?' ✓':''}</span>`).join('')}</span><span class="ic ${cls}">${ic}</span></button>`; }).join('');
+    return `<button class="wkrow ${isT?'today':''}" ${sameWeek&&i<=wd?`data-mk="${ymd(dday)}"`:(d.act||d.extra?`data-a="${d.act||d.extra}"`:'')}><span class="dn">${WD[i]}</span><span class="tt"><b>${esc(t)}</b><span>${esc(sub)}</span>${xs.map(x=>`<span class="xline">${XT[x.t].ic} ${esc(xTxt(x))}${xDone(dday,x.t)?' ✓':''}</span>`).join('')}${extraLines(dday,xs)}</span><span class="ic ${cls}">${ic}</span></button>`; }).join('');
   html+=`<section class="card"><h2>Woche ${cur.n} <small>${cur.kind==='deload'?'Entlastung':'Belastung'} · Stufe ${cur.level} · Plan-FTP ${cur.ftp} W</small></h2>${rows}
-    <button class="btn ghost" id="planEdit">${ICON.plan}Woche selbst planen</button>${c.sched.custom?`<div class="muted" style="font-size:12px;text-align:center;margin-top:6px">${c.sched.custom==='week'?'Diese Woche selbst geplant':'Dein eigener Standard-Wochenplan'} ✓</div>`:''}</section>`;
+    <button class="btn ghost" data-mk="${ymd(new Date())}">✓ Erledigtes nachtragen (auch frühere Wochen)</button><button class="btn ghost" id="planEdit">${ICON.plan}Woche selbst planen</button>${c.sched.custom?`<div class="muted" style="font-size:12px;text-align:center;margin-top:6px">${c.sched.custom==='week'?'Diese Woche selbst geplant':'Dein eigener Standard-Wochenplan'} ✓</div>`:''}</section>`;
   // Warum
   html+=`<section class="card"><h2>Warum diese Woche so aussieht</h2><ul class="reasons">${cur.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}</ul>
     <div class="muted" style="font-size:12px;margin-top:8px">Jeden Montag wertet die App die Vorwoche aus: Ziele bei Schwelle und VO2max, Puls-Drift in der Grundlage, Puls in den Schwellen-Blöcken und deine Form. Läuft es gut, steigen Umfang (Stufe) und Watt; ist der Puls hoch, wird gehalten; nach 3 Belastungswochen kommt eine Entlastungswoche.</div></section>`;
@@ -1355,40 +1361,65 @@ function marks(){ const l=EING().done||{}, r=(DATA.eingaben&&DATA.eingaben.done)
 function markOf(day){ const m=marks()[ymd(day)]; return m||null; }
 function mergeMarks(remote,local){ const L=local.done||{}; if(!Object.keys(L).length) return; remote.done=remote.done||{};
   Object.keys(L).forEach(k=>{ const r=remote.done[k]; if(!r||(L[k].t||'')>=(r.t||'')) remote.done[k]=L[k]; }); }
+function extraLines(day,xs){ const m=markOf(day)||{}, pl=(xs||[]).map(x=>x.t); return ['gym','run'].filter(t=>!pl.includes(t)).map(t=>{ const r=realX(day,t); if(r) return `<span class="xline">${XT[t].ic} ${esc(XT[t].n)} ✓ (Strava)</span>`; if(m[t]!=null){ const x=m[t+'x']||{}; return `<span class="xline">${XT[t].ic} ${XT[t].n}${x.min?' '+x.min+' min':''} ✓ nachgetragen</span>`; } return ''; }).join(''); }
 function rodeOn(day){ return ACTS.find(a=>a.g==='ride'&&ymd(a.d)===ymd(day)); }
 function withMark(e,day,unit){ if(!e||e.act||!unit) return e; const m=markOf(day);
   if(m&&m.r!=null&&!rodeOn(day)) return {...e, man:1, miss:false, hit:m.r===1, txt:'selbst als erledigt markiert'};
   if(m&&m.r==null&&e.man){ const o={...e}; ['man','hit','txt','tss'].forEach(k=>delete o[k]); if(ymd(day)<ymd(new Date())) o.miss=true; return o; }
   return e; }
 let MK=null;
-function openMark(i){ MK={i}; renderMark(); }
+function openMark(ds){ MK={d:ds||ymd(new Date()), add:null}; renderMark(); }
+function dayInfo(day){ const c=planCtx(), P=c.P, ws=ymd(monday(day)), i=(day.getDay()+6)%7, sc=schedFor(ws), wk=P.weeks.find(w=>w.start===ws), u=sc.s[String(i)];
+  let se=null;
+  if(ws===ymd(monday(new Date()))) se=c.sessOf(i);
+  else if(u&&typeof u==='object') se=customSession(u,wk?wk.ftp:c.fp);
+  else if(u&&wk){ const US=unitSessions(P,wk.level,wk.kind==='deload'); se=(US&&US[u])||null; }
+  return {i,ws,se,xs:xList(sc.s,i),fp:wk?wk.ftp:c.fp}; }
+function realX(day,t){ return ACTS.find(a=>(t==='gym'?GYM_TYPES:RUN_TYPES).includes(a.type)&&ymd(a.d)===ymd(day)); }
+const MK_BACK=56;
 function renderMark(){
-  const c=planCtx(); if(!c||!MK) return; const i=MK.i, day=addDays(monday(new Date()),i), m=markOf(day)||{};
-  const se=c.sessOf(i), xs=xList(c.sched.s,i), act=rodeOn(day);
-  const sh=$('#sheet'), wasOpen=sh.classList.contains('open');
-  const opt=(k,v,lbl,on,cls)=>`<button class="mkopt ${on?'on':''} ${cls||''}" data-${k}="${i}:${v}">${lbl}</button>`;
+  const c=planCtx(); if(!c||!MK) return; const day=new Date(MK.d+'T12:00:00'), m=markOf(day)||{}, D=dayInfo(day), i=D.i;
+  const se=D.se, xs=D.xs, act=rodeOn(day), today=ymd(new Date());
+  const sh=$('#sheet'), wasOpen=sh.classList.contains('open'), st0=sh.scrollTop;
+  const opt=(k,v,lbl,on,cls)=>`<button class="mkopt ${on?'on':''} ${cls||''}" data-${k}="${v}">${lbl}</button>`;
   let h='';
   if(se){
     h+=`<section class="card"><h2>🚴 ${esc(se.title)} <small>ca. ${sessMin(se)} min</small></h2>`;
     if(act) h+=`<div class="muted">Von Strava erkannt ✓ – das wird automatisch ausgewertet.</div><button class="btn ghost" data-a="${act.id}">Fahrt ansehen</button>`;
     else h+=`<div class="mkgrid">${opt('mkr','1','✓ Erledigt – Ziel geschafft',m.r===1,'ok')}${opt('mkr','0','Gefahren – Ziel knapp verfehlt',m.r===0,'no')}${opt('mkr','x','Nicht gemacht',m.r==null,'')}</div>`;
     h+=`</section>`;
-  }
-  xs.forEach(x=>{ const real=ACTS.find(a=>(x.t==='gym'?GYM_TYPES:RUN_TYPES).includes(a.type)&&ymd(a.d)===ymd(day));
+  } else if(act){ h+=`<section class="card"><h2>🚴 ${esc(act.name||'Fahrt')} <small>nicht geplant</small></h2><div class="muted">Von Strava erkannt ✓ – zählt als Zusatzbelastung.</div><button class="btn ghost" data-a="${act.id}">Fahrt ansehen</button></section>`; }
+  const planned=xs.map(x=>x.t);
+  xs.forEach(x=>{ const real=realX(day,x.t);
     h+=`<section class="card"><h2>${XT[x.t].ic} ${esc(xTxt(x))}</h2>`+(real?`<div class="muted">Von Strava erkannt ✓</div>`:
       `<div class="mkgrid two">${opt('mkx',x.t+':1','✓ Erledigt',m[x.t]!=null,'ok')}${opt('mkx',x.t+':x','Nicht gemacht',m[x.t]==null,'')}</div>`)+`</section>`; });
-  sh.innerHTML=`<div class="bar"><button class="iconbtn" data-close aria-label="Zurück">${ICON.back}</button><b>${WDL[i]}, ${dateTxt(day)}</b></div>
-  <div class="wrap">${h||'<div class="empty">Für diesen Tag ist nichts geplant.</div>'}
-    <div class="muted" style="font-size:12px;margin:4px 2px 0">Für Einheiten ohne Strava-Aufzeichnung, z. B. Indoor-Training, Gym oder Laufen ohne Uhr. Abgehakte Einheiten zählen für die Wochen-Auswertung am Montag (Steigerung) und fließen mit der geplanten Belastung in Form und Erholung ein. Lädt Strava später doch eine Aktivität hoch, gilt automatisch die echte.</div>
+  ['gym','run'].filter(t=>!planned.includes(t)).forEach(t=>{ const real=realX(day,t);
+    if(real) h+=`<section class="card"><h2>${XT[t].ic} ${esc(real.name||XT[t].n)} <small>nicht geplant</small></h2><div class="muted">Von Strava erkannt ✓ – zählt in Form und Erholung.</div></section>`;
+    else if(m[t]!=null){ const x=m[t+'x']||{}; h+=`<section class="card"><h2>${XT[t].ic} ${XT[t].n}${x.min?` ${x.min} min · ${XI[(x.i||2)-1]}`:''} <small>nachgetragen ✓</small></h2><div class="mkgrid two">${opt('mkx',t+':x','Entfernen','','')}</div></section>`; } });
+  const addable=['gym','run'].filter(t=>!planned.includes(t)&&!realX(day,t)&&m[t]==null);
+  if(MK.add){ const a=MK.add;
+    h+=`<section class="card"><h2>${XT[a.t].ic} ${XT[a.t].n} nachtragen</h2><div class="xform"><label><span>Dauer in Minuten</span><input id="mkMin" type="number" inputmode="numeric" min="5" max="300" value="${a.min}"></label>
+      <span class="xl">Intensität</span><div class="seg3">${XI.map((n,k)=>`<button data-mki="${k+1}" class="${a.i===k+1?'on':''}">${n}</button>`).join('')}</div>
+      <div class="xbtns"><button class="btn" data-mks>Speichern</button><button class="btn ghost" data-mkc>Abbrechen</button></div></div></section>`; }
+  else if(addable.length) h+=`<section class="card"><h2>Zusätzlich gemacht?</h2><div class="mkgrid two">${addable.map(t=>`<button class="mkopt" data-mka="${t}">＋ ${XT[t].ic} ${XT[t].n}</button>`).join('')}</div></section>`;
+  const prevOk=(new Date(today+'T12:00:00')-day)/864e5 < MK_BACK, nextOk=MK.d<today;
+  sh.innerHTML=`<div class="bar"><button class="iconbtn" data-close aria-label="Zurück">${ICON.back}</button><b>${WDL[i]}, ${dateTxt(day)}</b>
+    <button class="iconbtn mknav" data-mkd="-1" ${prevOk?'':'disabled'} aria-label="Tag davor">‹</button><button class="iconbtn mknav" data-mkd="1" ${nextOk?'':'disabled'} aria-label="Tag danach">›</button></div>
+  <div class="wrap">${h}
+    <div class="muted" style="font-size:12px;margin:4px 2px 0">Mit ‹ › zu früheren Tagen wechseln (bis zu 8 Wochen zurück). Für Einheiten ohne Strava-Aufzeichnung, z. B. Indoor-Training, Gym oder Laufen ohne Uhr. Abgehakte Einheiten zählen für die Wochen-Auswertung (Steigerung) und fließen in Form und Erholung ein. Lädt Strava später doch eine Aktivität hoch, gilt automatisch die echte.</div>
     <div style="height:30px"></div></div>`;
   if(!wasOpen){ lastScroll=scrollY; sh.scrollTop=0; sh.classList.add('open'); sh.setAttribute('aria-hidden','false'); history.pushState({d:1},''); }
+  else sh.scrollTop=st0;
 }
+function markNav(d){ const day=addDays(new Date(MK.d+'T12:00:00'),d), today=ymd(new Date()); if(ymd(day)>today) return;
+  if((new Date(today+'T12:00:00')-day)/864e5 > MK_BACK) return; MK={d:ymd(day),add:null}; renderMark(); }
 function setMark(spec){
-  const c=planCtx(); if(!c) return; const p=spec.split(':'), i=+p[0], day=addDays(monday(new Date()),i), k=ymd(day);
+  const c=planCtx(); if(!c||!MK) return; const day=new Date(MK.d+'T12:00:00'), k=MK.d, D=dayInfo(day), p=spec.split(':');
   const prev=markOf(day)||{}, n={...prev, t:new Date().toISOString()};
   let msg;
-  if(p.length===2){ const se=c.sessOf(i); if(p[1]==='x'){ delete n.r; delete n.rt; msg='Zurückgesetzt'; } else { n.r=+p[1]; n.rt=Math.round(sessTss(se,c.fp)); msg=n.r?'Als erledigt markiert ✓':'Gespeichert – Ziel knapp verfehlt'; } }
-  else { const t=p[1], x=xList(c.sched.s,i).find(z=>z.t===t); if(p[2]==='x'){ delete n[t]; msg='Zurückgesetzt'; } else { n[t]=Math.round(x?xTss(x):45); msg=XT[t].n+' als erledigt markiert ✓'; } }
+  if(p[0]==='r'){ if(p[1]==='x'){ delete n.r; delete n.rt; msg='Zurückgesetzt'; } else { n.r=+p[1]; n.rt=Math.round(sessTss(D.se,D.fp)); msg=n.r?'Als erledigt markiert ✓':'Gespeichert – Ziel knapp verfehlt'; } }
+  else if(p[0]==='add'){ const a=MK.add; n[a.t]=Math.round(xTss(a)); n[a.t+'x']={min:a.min,i:a.i}; msg=XT[a.t].n+' nachgetragen ✓'; MK.add=null; }
+  else { const t=p[0], x=D.xs.find(z=>z.t===t); if(p[1]==='x'){ delete n[t]; delete n[t+'x']; msg='Entfernt'; } else { n[t]=Math.round(x?xTss(x):45); delete n[t+'x']; msg=XT[t].n+' als erledigt markiert ✓'; } }
   saveEingabe(ov=>{ ov.done=ov.done||{}; ov.done[k]=n; }, msg+' – Plan und Form werden in 2–3 Minuten neu berechnet.');
   renderMark(); render();
 }
